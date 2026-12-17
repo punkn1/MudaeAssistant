@@ -266,21 +266,27 @@ main.wide .top{max-width:828px;margin-left:auto;margin-right:auto}
 
 <div class="cols">
 <div>
-<div class="zh"><h2 class="wh">Unsorted <span id="so-ucount"></span></h2><select class="zsort" data-zone="unsorted" aria-label="Sort Unsorted"><option value="">Sort by…</option>
+<div class="zh"><h2 class="wh">Unsorted <span id="so-ucount"></span></h2><select class="zsort" data-zone="unsorted" data-role="p" aria-label="Sort Unsorted by"><option value="">Sort by…</option>
+<option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
+<option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="unsorted" data-role="s" aria-label="Then sort Unsorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
 <div>
-<div class="zh"><h2 class="wh">Sorted <span id="so-scount"></span></h2><select class="zsort" data-zone="sorted" aria-label="Sort Sorted"><option value="">Sort by…</option>
+<div class="zh"><h2 class="wh">Sorted <span id="so-scount"></span></h2><select class="zsort" data-zone="sorted" data-role="p" aria-label="Sort Sorted by"><option value="">Sort by…</option>
+<option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
+<option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="sorted" data-role="s" aria-label="Then sort Sorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select></div>
 <div class="zone" id="so-sorted" data-zone="sorted" data-empty="Drag characters here, in the order you want" role="group" aria-label="Sorted characters"></div>
 </div>
 </div>
-<p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, select one card and use the left and right arrow keys to nudge it one place, or up and down to move it a row. Sorting from the drop-down reorders that area right away.</p>
+<p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, select one card and use the left and right arrow keys to nudge it one place, or up and down to move it a row. Sorting from the drop-downs reorders that area right away, and the second drop-down breaks ties from the first. Moving cards by hand clears the drop-downs.</p>
 
 <div class="row">
 <button id="so-copy" type="button" disabled>Copy sort command</button>
@@ -619,7 +625,11 @@ function parseSortLine(raw){
   if(dot>-1){
     name=base(s.slice(0,dot)).replace(/\s+[+-]?\d[\d,.]*%\s*$/,'').trim();
     tail=s.slice(dot);
-  }else{name=parseLinkLine(s).name}
+  }else{
+    var mk=/\s*(?:[+-]?\d[\d,.]*%|\(\d[\d,]*\)|\d[\d,]*\s*ka\b|\d[\d,]*\s*sp\b)/i.exec(s);
+    if(mk){name=base(s.slice(0,mk.index)).trim();tail=s.slice(mk.index)}
+    else name=parseLinkLine(s).name;
+  }
   if(!name)return null;
   var k=tail.match(/\((\d[\d,]*)\)/),ka=tail.match(/(\d[\d,]*)\s*ka\b/i),sp=tail.match(/(\d[\d,]*)\s*sp\b/i);
   return {name:name,keys:k?num(k[1]):null,ka:ka?num(ka[1]):null,sp:sp?num(sp[1]):null,url:url};
@@ -733,6 +743,7 @@ function renderSort(){
 
 function moveMany(ids,zoneName,idx){
   var from=SO.sorted.indexOf(ids[0])>-1?SO.sorted:SO.unsorted;
+  resetSortUI(from===SO.sorted?'sorted':'unsorted');resetSortUI(zoneName);
   ids=ids.slice().sort(function(a,b){return from.indexOf(a)-from.indexOf(b)});
   SO.unsorted=SO.unsorted.filter(function(x){return ids.indexOf(x)<0});
   SO.sorted=SO.sorted.filter(function(x){return ids.indexOf(x)<0});
@@ -743,14 +754,22 @@ function moveMany(ids,zoneName,idx){
   saveSort();renderSort();
 }
 function moveTo(id,zoneName,idx){moveMany([id],zoneName,idx)}
-function sortZone(zn,mode){
-  var f=mode.split('-'),field=f[0],dir=f[1]==='asc'?1:-1,arr=zn==='sorted'?SO.sorted:SO.unsorted;
-  function v(id){var x=ITEMS[id][field];return (x===null||x===undefined)?-1:x}
-  arr.sort(function(a,b){return (v(a)-v(b))*dir});
+function sortSel(zn,role){return document.querySelector('.zsort[data-zone="'+zn+'"][data-role="'+role+'"]')}
+function resetSortUI(zn){if(sortSel(zn,'p')){sortSel(zn,'p').value='';sortSel(zn,'s').value=''}}
+function sortZone(zn){
+  var modes=[sortSel(zn,'p').value,sortSel(zn,'s').value].filter(Boolean);
+  if(!modes.length)return;
+  var arr=zn==='sorted'?SO.sorted:SO.unsorted;
+  var keys=modes.map(function(m){var f=m.split('-');return {field:f[0],dir:f[1]==='asc'?1:-1}});
+  function v(id,f){var x=ITEMS[id][f];return (x===null||x===undefined)?-1:x}
+  arr.sort(function(a,b){
+    for(var k=0;k<keys.length;k++){var d=(v(a,keys[k].field)-v(b,keys[k].field))*keys[k].dir;if(d)return d}
+    return 0;
+  });
   saveSort();renderSort();
 }
 document.querySelectorAll('.zsort').forEach(function(sel){
-  sel.addEventListener('change',function(){if(sel.value)sortZone(sel.dataset.zone,sel.value);sel.value=''});
+  sel.addEventListener('change',function(){sortZone(sel.dataset.zone)});
 });
 
 /* drag and drop */
@@ -837,7 +856,7 @@ function clearDrag(){
       var i=SO.sorted.indexOf(id),dirn=(e.key==='ArrowRight'||e.key==='ArrowDown')?1:-1,j=i+dirn*step;
       if(step>1)j=Math.max(0,Math.min(SO.sorted.length-1,j));
       if(j<0||j>=SO.sorted.length)return;
-      SO.sorted.splice(i,1);SO.sorted.splice(j,0,id);
+      SO.sorted.splice(i,1);SO.sorted.splice(j,0,id);resetSortUI('sorted');
       focusId=id;saveSort();renderSort();
     }
   });
