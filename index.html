@@ -313,6 +313,7 @@ body{overflow-x:clip}
 <label class="chk"><input type="checkbox" class="lc-opt" data-add="z+"> Spheres</label>
 <label class="chk"><input type="checkbox" class="lc-opt" data-add="m"> Original names/images</label>
 <label class="chk"><input type="checkbox" class="lc-opt" data-add="t"> Roulette</label>
+<label class="chk"><input type="checkbox" class="lc-opt" data-add="a"> Series</label>
 </div>
 <label for="so-in">Character list</label>
 <textarea id="so-in" placeholder="Nazuna Nanakusa   +250% ·   (93) · 8,366 ka · 30,000 sp - https://mudae.net/uploads/..."></textarea>
@@ -341,7 +342,7 @@ body{overflow-x:clip}
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="unsorted" data-role="s" aria-label="Then sort Unsorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
-<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="all">All</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="all">All</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label><label class="zlbl">Category <select class="zsort" id="so-fcat"><option value="all">All</option></select></label></div>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search name or series" aria-label="Search Unsorted by name or series"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="all">All</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="all">All</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label><label class="zlbl">Category <select class="zsort" id="so-fcat"><option value="all">All</option></select></label></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
 <div class="divider" id="so-div" role="separator" aria-orientation="vertical" aria-label="Resize Unsorted and Sorted areas" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -709,13 +710,29 @@ upIn.addEventListener('input',upReset);
 var SKEY='mudae-sorter';
 var ITEMS={},SO={unsorted:[],sorted:[]},OBJ={},dragId=null,focusId=null;
 var soIn=$('so-in'),soStatus=$('so-status'),soCStatus=$('so-cstatus'),soOut=$('so-out'),soCopy=$('so-copy'),soCopied=$('so-copied'),zoneU=$('so-unsorted'),zoneS=$('so-sorted'),soCache=$('so-cache');
-var IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};
+var IMGSTAT={saved:0,failed:0,hot:0,pending:0,fromDisk:0};
 
 function num(s){return s?parseInt(String(s).replace(/,/g,''),10):null}
 function fmtNum(n){return (n===null||n===undefined||isNaN(n))?'':n.toLocaleString('en-US')}
 function parseTags(str){
   var out=[],m,re=/\$(wa|wg|ha|hg)\b/gi;
   while((m=re.exec(str||''))){var t=m[1].toLowerCase();if(out.indexOf(t)<0)out.push(t)}
+  return out;
+}
+function parseSeriesHeader(raw){
+  var line=raw.replace(EMOJI,'').trim();
+  if(!line||/https?:\/\//i.test(line))return null;
+  var m=line.match(/^(.*\S)\s+-\s+\d[\d,]*\s*\/\s*\d[\d,]*$/);
+  return m?m[1].replace(/\s+/g,' ').trim().slice(0,200):null;
+}
+function parseSortText(text){
+  var out=[],cur='';
+  text.split(/\r?\n/).forEach(function(line){
+    var h=parseSeriesHeader(line);
+    if(h){cur=h;return}
+    var p=parseSortLine(line);if(!p)return;
+    p.series=cur;out.push(p);
+  });
   return out;
 }
 function parseSortLine(raw){
@@ -734,7 +751,7 @@ function parseSortLine(raw){
   }
   if(!name)return null;
   var k=tail.match(/\((\d[\d,]*)\)/),ka=tail.match(/(\d[\d,]*)\s*ka\b/i),sp=tail.match(/(\d[\d,]*)\s*sp\b/i);
-  return {name:name,keys:k?num(k[1]):null,ka:ka?num(ka[1]):null,sp:sp?num(sp[1]):null,url:url,tags:parseTags(s)};
+  return {name:name,keys:k?num(k[1]):null,ka:ka?num(ka[1]):null,sp:sp?num(sp[1]):null,url:url,tags:parseTags(s),series:''};
 }
 
 function saveSort(){try{localStorage.setItem(SKEY,JSON.stringify({items:ITEMS,unsorted:SO.unsorted,sorted:SO.sorted}))}catch(e){}}
@@ -814,7 +831,7 @@ function makeCard(it){
   if(it.ka!==null&&it.ka!==undefined){bits.push(fmtNum(it.ka)+' ka');icons.push([KA_SVG,fmtNum(it.ka)])}
   if(it.sp!==null&&it.sp!==undefined){bits.push(fmtNum(it.sp)+' sp'+(it.sp===30000?' (MAX)':''));icons.push(['\uD83D\uDD34',it.sp===30000?'MAX':fmtNum(it.sp)])}
   if(selHas(it.id))c.classList.add('sel');
-  c.title=it.name+(bits.length?': '+bits.join(', '):'')+((it.tags&&it.tags.length)?' ('+it.tags.map(function(t){return '$'+t}).join(', ')+')':'')+((it.cats&&it.cats.length)?' ['+it.cats.join(', ')+']':'');
+  c.title=it.name+(it.series?' ('+it.series+')':'')+(bits.length?': '+bits.join(', '):'')+((it.tags&&it.tags.length)?' ('+it.tags.map(function(t){return '$'+t}).join(', ')+')':'')+((it.cats&&it.cats.length)?' ['+it.cats.join(', ')+']':'');
   c.setAttribute('aria-label',c.title);
   attachImg(c);
   var nm=document.createElement('div');nm.className='nm';nm.textContent=it.name;c.appendChild(nm);
@@ -866,7 +883,7 @@ function hasTag(it,list){var t=it.tags||[];return list.some(function(x){return t
 function filtersActive(){return !!searchQ()||$('so-froul').value!=='all'||$('so-fgen').value!=='all'||$('so-fcat').value!=='all'}
 function matchQ(id){
   var it=ITEMS[id],q=searchQ();
-  if(q&&norm(it.name).indexOf(q)<0)return false;
+  if(q&&norm(it.name).indexOf(q)<0&&norm(it.series||'').indexOf(q)<0)return false;
   var r=$('so-froul').value,g=$('so-fgen').value;
   if(r==='anime'&&!hasTag(it,['wa','ha']))return false;
   if(r==='game'&&!hasTag(it,['wg','hg']))return false;
@@ -945,14 +962,20 @@ function moveMany(ids,zoneName,idx,beforeId){
   saveSort();renderSort();
 }
 function moveTo(id,zoneName,idx){moveMany([id],zoneName,idx)}
-var SFIELDS=[['keys','Keys'],['ka','ka'],['sp','Spheres']];
+var SFIELDS=[['keys','Keys'],['ka','ka'],['sp','Spheres'],['series','Series']];
+function dirLabels(f){return f==='series'?[['asc','A to Z'],['desc','Z to A']]:[['desc','high to low'],['asc','low to high']]}
+(function(){
+  document.querySelectorAll('.zsort[data-role="p"]').forEach(function(sel){
+    dirLabels('series').forEach(function(d){var o=document.createElement('option');o.value='series-'+d[0];o.textContent='Series: '+d[1];sel.appendChild(o)});
+  });
+})();
 function buildSecondary(zn){
   var sel=sortSel(zn,'s'),pv=sortSel(zn,'p').value,pf=pv?pv.split('-')[0]:'',old=sel.value;
   sel.textContent='';
   var o=document.createElement('option');o.value='';o.textContent='then by\u2026';sel.appendChild(o);
   SFIELDS.forEach(function(f){
     if(f[0]===pf)return;
-    [['desc','high to low'],['asc','low to high']].forEach(function(d){
+    dirLabels(f[0]).forEach(function(d){
       var op=document.createElement('option');op.value=f[0]+'-'+d[0];op.textContent=f[1]+': '+d[1];sel.appendChild(op);
     });
   });
@@ -966,8 +989,16 @@ function sortZone(zn){
   var arr=zn==='sorted'?SO.sorted:SO.unsorted;
   var keys=modes.map(function(m){var f=m.split('-');return {field:f[0],dir:f[1]==='asc'?1:-1}});
   function v(id,f){var x=ITEMS[id][f];return (x===null||x===undefined)?-1:x}
+  function cmpSeries(a,b,dir){
+    var x=(ITEMS[a].series||''),y=(ITEMS[b].series||'');
+    if(!x&&!y)return 0;if(!x)return 1;if(!y)return -1;
+    return x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'})*dir;
+  }
   arr.sort(function(a,b){
-    for(var k=0;k<keys.length;k++){var d=(v(a,keys[k].field)-v(b,keys[k].field))*keys[k].dir;if(d)return d}
+    for(var k=0;k<keys.length;k++){
+      var d=keys[k].field==='series'?cmpSeries(a,b,keys[k].dir):(v(a,keys[k].field)-v(b,keys[k].field))*keys[k].dir;
+      if(d)return d;
+    }
     return 0;
   });
   saveSort();renderSort();
@@ -1087,13 +1118,15 @@ function showCstat(){
   if(IMGSTAT.fromDisk)parts.push(IMGSTAT.fromDisk+' loaded from your computer');
   if(IMGSTAT.saved)parts.push(IMGSTAT.saved+' newly saved');
   if(IMGSTAT.pending>0)parts.push(IMGSTAT.pending+' downloading');
-  if(IMGSTAT.failed)parts.push(IMGSTAT.failed+' could not be saved');
+  if(IMGSTAT.hot)parts.push(IMGSTAT.hot+' show from the website only (it does not allow saving a copy; they display fine)');
+  if(IMGSTAT.failed)parts.push(IMGSTAT.failed+' could not be loaded');
   var t=parts.length?'Images: '+parts.join(', ')+'.':'';
-  if(IMGSTAT.failed&&IMGSTAT.pending<=0)t+=' Those images may still show from the website. Use the button below to see which characters and why.';
+  if((IMGSTAT.failed||IMGSTAT.hot)&&IMGSTAT.pending<=0)t+=' Use the button below to see which characters.';
   if(IMGSTAT.pending>0)soCStatus.textContent=t;else updateUsage(t);
   updateFailBtn();
 }
-var IMGFAIL={};
+var IMGFAIL={},IMGHOT={};
+function probeImg(u){return new Promise(function(res){var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){res(im.naturalWidth>0)};im.onerror=function(){res(false)};im.src=u})}
 function delay(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function reasonOf(e){return (e&&e.reason)?e.reason:'Network error, or the site does not allow downloads from this page (CORS)'}
 function fetchOne(u){
@@ -1112,7 +1145,8 @@ function failUrls(){
 function updateFailBtn(){
   var n=failUrls().length,b=$('so-failbtn');
   b.hidden=!(n>0&&IMGSTAT.pending<=0);
-  b.textContent='Show the '+n+(n===1?' image':' images')+' that failed';
+  var hot=failUrls().filter(function(u){return IMGHOT[u]}).length;
+  b.textContent=hot===n?'Show the '+n+(n===1?' image':' images')+' that show from the website only':'Show the '+n+(n===1?' image':' images')+' that failed';
 }
 function imgShows(u){
   var found=false,ok=false;
@@ -1131,9 +1165,10 @@ function openFailList(){
   });
   var back=document.createElement('div');back.className='mback';
   var d=document.createElement('div');d.className='mdlg bkdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','fl-h');
-  var h=document.createElement('h2');h.id='fl-h';h.textContent=rows.length+(rows.length===1?' image':' images')+' could not be saved';d.appendChild(h);
+  var h=document.createElement('h2');h.id='fl-h';var allHot=urls.every(function(u){return IMGHOT[u]});
+  h.textContent=rows.length+(rows.length===1?' image':' images')+(allHot?' not saved on this computer':' could not be loaded or saved');d.appendChild(h);
   var intro=document.createElement('p');intro.className='mhint';
-  intro.textContent='These images could not be downloaded and saved on this computer. "Shows on card" says whether the card currently displays the image from the website.';d.appendChild(intro);
+  intro.textContent=allHot?'These images display normally, straight from the Mudae website. The website just does not let this page save a copy, so they are not stored on your computer and need an internet connection to appear. Nothing is wrong with them.':'Some of these could not be loaded at all. Others display fine from the website but cannot be saved on this computer. "Shows on card" says which.';d.appendChild(intro);
   var ul=document.createElement('ul');ul.style.cssText='margin:12px 0 0;padding:0;list-style:none;max-height:50vh;overflow:auto';
   rows.forEach(function(r){
     var li=document.createElement('li');li.style.cssText='padding:8px 0;border-top:1px solid var(--line)';
@@ -1169,7 +1204,7 @@ function openFailList(){
 $('so-failbtn').addEventListener('click',openFailList);
 function fetchImages(){
   var urls=uniqueUrls(),todo=[];
-  IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};IMGFAIL={};
+  IMGSTAT={saved:0,failed:0,hot:0,pending:0,fromDisk:0};IMGFAIL={};IMGHOT={};
   Promise.all(urls.map(function(u){
     if(OBJ[u]){IMGSTAT.fromDisk++;return null}
     return idbGet(u).then(function(b){
@@ -1185,7 +1220,13 @@ function fetchImages(){
           active++;
           fetchOne(u)
             .catch(function(){return delay(1200).then(function(){return fetchOne(u)})})
-            .then(function(){IMGSTAT.saved++},function(e){IMGFAIL[u]=reasonOf(e);IMGSTAT.failed++})
+            .then(function(){IMGSTAT.saved++},function(e){
+              var why=reasonOf(e);
+              return probeImg(u).then(function(ok){
+                if(ok){IMGHOT[u]=true;IMGFAIL[u]='Shows from the website only. It does not allow a copy to be saved here ('+why.replace(/\s*\(CORS\)/,'')+')';IMGSTAT.hot++}
+                else{IMGFAIL[u]=why;IMGSTAT.failed++}
+              });
+            })
             .then(function(){active--;IMGSTAT.pending--;showCstat();next()});
         })(todo[i++]);
       }
@@ -1196,8 +1237,7 @@ function fetchImages(){
 
 function loadList(){
   var seen={},ids=[],n=0,items={};
-  soIn.value.split(/\r?\n/).forEach(function(line){
-    var p=parseSortLine(line);if(!p)return;
+  parseSortText(soIn.value).forEach(function(p){
     var k=norm(p.name);if(seen[k])return;seen[k]=1;
     var id='c'+(n++);p.id=id;items[id]=p;ids.push(id);
   });
@@ -1500,7 +1540,7 @@ document.addEventListener('keydown',function(e){
 
 function openEdit(id){
   var adding=(id===null);
-  var it=adding?{name:'',keys:null,ka:null,sp:null,url:''}:ITEMS[id];if(!it)return;
+  var it=adding?{name:'',keys:null,ka:null,sp:null,url:'',series:''}:ITEMS[id];if(!it)return;
   var back=document.createElement('div');back.className='mback';
   var d=document.createElement('div');d.className='mdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','ed-h');
   d.innerHTML='<h2 id="ed-h">'+(adding?'Add a character':'Edit character')+'</h2>'
@@ -1509,6 +1549,7 @@ function openEdit(id){
    +'<div><label for="ed-ka">ka</label><input id="ed-ka" type="text" inputmode="numeric" autocomplete="off"></div>'
    +'<div><label for="ed-sp">Spheres</label><input id="ed-sp" type="text" inputmode="numeric" autocomplete="off"></div></div>'
    +'<p class="mhint">If a number in brackets is really part of the name, put it in the name, for example Name (5), and clear Keys.</p>'
+   +'<label for="ed-series">Series</label><input id="ed-series" type="text" autocomplete="off" maxlength="200">'
    +'<label for="ed-tags">Roulette tags</label><input id="ed-tags" type="text" autocomplete="off" placeholder="$wa, $hg">'
    +'<p class="mhint">$wa and $wg are waifu, $ha and $hg are husbando. a is Animanga, g is Game.</p>'
    +'<label for="ed-url">Image link</label><input id="ed-url" type="text" autocomplete="off">'
@@ -1521,6 +1562,7 @@ function openEdit(id){
   f('ka').value=(it.ka===null||it.ka===undefined)?'':fmtNum(it.ka);
   f('sp').value=(it.sp===null||it.sp===undefined)?'':fmtNum(it.sp);
   f('url').value=it.url||'';
+  f('series').value=it.series||'';
   f('tags').value=(it.tags||[]).map(function(t){return '$'+t}).join(', ');
   function close(){back.remove();document.removeEventListener('keydown',onKey,true);var c=document.querySelector('.card[data-id="'+id+'"]');if(c)c.focus()}
   function parseN(v,label){
@@ -1540,7 +1582,7 @@ function openEdit(id){
       var key=norm(name);
       if(Object.keys(ITEMS).some(function(x){return norm(ITEMS[x].name)===key})){f('err').textContent='That name is already in your list.';f('name').focus();return}
     }
-    it.name=name;it.keys=k.v;it.ka=a.v;it.sp=q.v;it.url=url;it.tags=parseTags(f('tags').value);
+    it.name=name;it.keys=k.v;it.ka=a.v;it.sp=q.v;it.url=url;it.series=f('series').value.replace(/\s+/g,' ').trim().slice(0,200);it.tags=parseTags(f('tags').value);
     if(adding){
       id=nextId();it.id=id;ITEMS[id]=it;SO.unsorted.push(id);
       resetFilters();
@@ -1575,7 +1617,7 @@ function cleanItem(id,it){
   var url=(typeof it.url==='string'&&/^https?:\/\//i.test(it.url))?it.url:'';
   var tags=Array.isArray(it.tags)?it.tags.filter(function(t){return ['wa','wg','ha','hg'].indexOf(t)>-1}):[];
   var cats=Array.isArray(it.cats)?it.cats.map(cleanCatName).filter(Boolean):[];
-  return {id:id,name:it.name.replace(/\s+/g,' ').trim(),keys:n(it.keys),ka:n(it.ka),sp:n(it.sp),url:url,tags:tags,cats:cats};
+  return {id:id,name:it.name.replace(/\s+/g,' ').trim(),keys:n(it.keys),ka:n(it.ka),sp:n(it.sp),url:url,tags:tags,cats:cats,series:(typeof it.series==='string'?it.series.replace(/\s+/g,' ').trim().slice(0,200):'')};
 }
 function bkBuild(){
   var o={app:'mudae-assistant',version:1,exported:new Date().toISOString()};
@@ -1709,12 +1751,11 @@ $('so-append').addEventListener('click',function(){
   var over=$('so-overwrite').checked,added=0,updated=0,same=0,urlChanged=false;
   function empty(v){return v===null||v===undefined||v===''}
   var seenNew={};
-  soIn.value.split(/\r?\n/).forEach(function(line){
-    var p=parseSortLine(line);if(!p)return;
+  parseSortText(soIn.value).forEach(function(p){
     var k=norm(p.name),ex=byName[k];
     if(ex){
       var it=ITEMS[ex],ch=false;
-      ['keys','ka','sp','url','tags'].forEach(function(f){
+      ['keys','ka','sp','url','tags','series'].forEach(function(f){
         var nv=p[f];if(empty(nv)||(f==='tags'&&!nv.length))return;
         var cur=it[f],curEmpty=empty(cur)||(f==='tags'&&!cur.length),diff=(f==='tags')?(JSON.stringify(nv)!==JSON.stringify(cur)):(nv!==cur);
         if(curEmpty||(over&&diff)){
