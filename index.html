@@ -107,6 +107,7 @@ body{overflow-x:clip}
 .themesw[aria-checked="true"] .knob{transform:translateX(16px)}
 .zone{resize:vertical}
 .zsearch{width:200px;margin:0}
+.zlbl{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;font-weight:600;color:var(--muted);margin:0}
 .top::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);z-index:-1}
 .cols{--lc:1fr;--rc:1fr;display:grid;grid-template-columns:minmax(0,var(--lc)) 20px minmax(0,var(--rc));gap:0;align-items:stretch}
 .cols>.col{display:flex;flex-direction:column;min-width:0}
@@ -288,6 +289,7 @@ body{overflow-x:clip}
 <label class="chk"><input type="checkbox" class="lc-opt" data-add="y+"> Keys</label>
 <label class="chk"><input type="checkbox" class="lc-opt" data-add="z+"> Spheres</label>
 <label class="chk"><input type="checkbox" class="lc-opt" data-add="m"> Original names/images</label>
+<label class="chk"><input type="checkbox" class="lc-opt" data-add="t"> Roulette</label>
 </div>
 <label for="so-in">Character list</label>
 <textarea id="so-in" placeholder="Nazuna Nanakusa   +250% ·   (93) · 8,366 ka · 30,000 sp - https://mudae.net/uploads/..."></textarea>
@@ -298,6 +300,7 @@ body{overflow-x:clip}
 <button id="so-clr" type="button" class="ghost">Clear all</button>
 <span class="status" id="so-status" role="status"></span>
 </div>
+<div class="row"><label class="chk"><input type="checkbox" id="so-overwrite"> When adding, replace existing values with the pasted ones</label><span class="status">Off: only empty values (keys, ka, spheres, image) are filled in for characters you already have.</span></div>
 <div class="row">
 <label class="chk"><input type="checkbox" id="so-cache" checked> Save images on this computer</label>
 <button id="so-files" type="button" class="ghost">Add images from folder</button>
@@ -314,7 +317,7 @@ body{overflow-x:clip}
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="unsorted" data-role="s" aria-label="Then sort Unsorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
-<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"></div>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="both">Both</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="both">Both</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
 <div class="divider" id="so-div" role="separator" aria-orientation="vertical" aria-label="Resize Unsorted and Sorted areas" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -660,6 +663,11 @@ var IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};
 
 function num(s){return s?parseInt(String(s).replace(/,/g,''),10):null}
 function fmtNum(n){return (n===null||n===undefined||isNaN(n))?'':n.toLocaleString('en-US')}
+function parseTags(str){
+  var out=[],m,re=/\$(wa|wg|ha|hg)\b/gi;
+  while((m=re.exec(str||''))){var t=m[1].toLowerCase();if(out.indexOf(t)<0)out.push(t)}
+  return out;
+}
 function parseSortLine(raw){
   var line=raw.replace(EMOJI,'').trim();
   if(!line)return null;
@@ -670,13 +678,13 @@ function parseSortLine(raw){
     name=base(s.slice(0,dot)).replace(/\s+[+-]?\d[\d,.]*%\s*$/,'').trim();
     tail=s.slice(dot);
   }else{
-    var mk=/\s*(?:[+-]?\d[\d,.]*%|\(\d[\d,]*\)|\d[\d,]*\s*ka\b|\d[\d,]*\s*sp\b)/i.exec(s);
+    var mk=/\s*(?:\(\s*\$\w+(?:\s*,\s*\$\w+)*\s*\)|[+-]?\d[\d,.]*%|\(\d[\d,]*\)|\d[\d,]*\s*ka\b|\d[\d,]*\s*sp\b)/i.exec(s);
     if(mk){name=base(s.slice(0,mk.index)).trim();tail=s.slice(mk.index)}
     else name=parseLinkLine(s).name;
   }
   if(!name)return null;
   var k=tail.match(/\((\d[\d,]*)\)/),ka=tail.match(/(\d[\d,]*)\s*ka\b/i),sp=tail.match(/(\d[\d,]*)\s*sp\b/i);
-  return {name:name,keys:k?num(k[1]):null,ka:ka?num(ka[1]):null,sp:sp?num(sp[1]):null,url:url};
+  return {name:name,keys:k?num(k[1]):null,ka:ka?num(ka[1]):null,sp:sp?num(sp[1]):null,url:url,tags:parseTags(s)};
 }
 
 function saveSort(){try{localStorage.setItem(SKEY,JSON.stringify({items:ITEMS,unsorted:SO.unsorted,sorted:SO.sorted}))}catch(e){}}
@@ -756,7 +764,7 @@ function makeCard(it){
   if(it.ka!==null&&it.ka!==undefined){bits.push(fmtNum(it.ka)+' ka');icons.push([KA_SVG,fmtNum(it.ka)])}
   if(it.sp!==null&&it.sp!==undefined){bits.push(fmtNum(it.sp)+' sp'+(it.sp===30000?' (MAX)':''));icons.push(['\uD83D\uDD34',it.sp===30000?'MAX':fmtNum(it.sp)])}
   if(selHas(it.id))c.classList.add('sel');
-  c.title=it.name+(bits.length?': '+bits.join(', '):'');
+  c.title=it.name+(bits.length?': '+bits.join(', '):'')+((it.tags&&it.tags.length)?' ('+it.tags.map(function(t){return '$'+t}).join(', ')+')':'');
   c.setAttribute('aria-label',c.title);
   attachImg(c);
   var nm=document.createElement('div');nm.className='nm';nm.textContent=it.name;c.appendChild(nm);
@@ -774,7 +782,19 @@ function makeCard(it){
 
 var PARTS=[];
 function searchQ(){var e=$('so-search');return e?norm(e.value):''}
-function matchQ(id){var q=searchQ();return !q||norm(ITEMS[id].name).indexOf(q)>-1}
+function hasTag(it,list){var t=it.tags||[];return list.some(function(x){return t.indexOf(x)>-1})}
+function filtersActive(){return !!searchQ()||$('so-froul').value!=='both'||$('so-fgen').value!=='both'}
+function matchQ(id){
+  var it=ITEMS[id],q=searchQ();
+  if(q&&norm(it.name).indexOf(q)<0)return false;
+  var r=$('so-froul').value,g=$('so-fgen').value;
+  if(r==='anime'&&!hasTag(it,['wa','ha']))return false;
+  if(r==='game'&&!hasTag(it,['wg','hg']))return false;
+  if(g==='waifu'&&!hasTag(it,['wa','wg']))return false;
+  if(g==='husbando'&&!hasTag(it,['ha','hg']))return false;
+  return true;
+}
+function resetFilters(){$('so-search').value='';$('so-froul').value='both';$('so-fgen').value='both'}
 function nextId(){var m=-1;Object.keys(ITEMS).forEach(function(k){var n=parseInt(k.slice(1),10);if(n>m)m=n});return 'c'+(m+1)}
 function getLimit(){return $('so-nitro').checked?4000:2000}
 function buildParts(){
@@ -819,9 +839,9 @@ function renderSort(){
     z[0].textContent='';
     var isU=z[0]===zoneU;
     z[1].forEach(function(id){if(ITEMS[id]&&(!isU||matchQ(id)))z[0].appendChild(makeCard(ITEMS[id]))});
-    if(isU)z[0].dataset.empty=(z[1].length&&searchQ())?'No characters match the search.':'Loaded characters appear here';
+    if(isU)z[0].dataset.empty=(z[1].length&&filtersActive())?'No characters match the search or filters.':'Loaded characters appear here';
   });
-  $('so-ucount').textContent=searchQ()?'('+SO.unsorted.filter(matchQ).length+' of '+SO.unsorted.length+')':'('+SO.unsorted.length+')';
+  $('so-ucount').textContent=filtersActive()?'('+SO.unsorted.filter(matchQ).length+' of '+SO.unsorted.length+')':'('+SO.unsorted.length+')';
   $('so-scount').textContent='('+SO.sorted.length+')';
   PARTS=buildParts();renderParts();
   soCopied.textContent='';
@@ -1028,7 +1048,7 @@ function loadList(){
     var id='c'+(n++);p.id=id;items[id]=p;ids.push(id);
   });
   if(!ids.length){soStatus.textContent='Paste a character list first.';return}
-  ITEMS=items;SO={unsorted:ids,sorted:[]};$('so-search').value='';SEL={ids:[],zone:null,anchor:null};
+  ITEMS=items;SO={unsorted:ids,sorted:[]};resetFilters();SEL={ids:[],zone:null,anchor:null};
   soIn.value='';
   saveSort();renderSort();
   soStatus.textContent=ids.length+(ids.length===1?' character':' characters')+' loaded into Unsorted.';
@@ -1193,6 +1213,8 @@ function openEdit(id){
    +'<div><label for="ed-ka">ka</label><input id="ed-ka" type="text" inputmode="numeric" autocomplete="off"></div>'
    +'<div><label for="ed-sp">Spheres</label><input id="ed-sp" type="text" inputmode="numeric" autocomplete="off"></div></div>'
    +'<p class="mhint">If a number in brackets is really part of the name, put it in the name, for example Name (5), and clear Keys.</p>'
+   +'<label for="ed-tags">Roulette tags</label><input id="ed-tags" type="text" autocomplete="off" placeholder="$wa, $hg">'
+   +'<p class="mhint">$wa and $wg are waifu, $ha and $hg are husbando. a is Animanga, g is Game.</p>'
    +'<label for="ed-url">Image link</label><input id="ed-url" type="text" autocomplete="off">'
    +'<p class="merr" id="ed-err" role="alert"></p>'
    +'<div class="mrow"><button type="button" class="ghost" id="ed-cancel">Cancel</button><button type="button" id="ed-save">Save</button></div>';
@@ -1203,6 +1225,7 @@ function openEdit(id){
   f('ka').value=(it.ka===null||it.ka===undefined)?'':fmtNum(it.ka);
   f('sp').value=(it.sp===null||it.sp===undefined)?'':fmtNum(it.sp);
   f('url').value=it.url||'';
+  f('tags').value=(it.tags||[]).map(function(t){return '$'+t}).join(', ');
   function close(){back.remove();document.removeEventListener('keydown',onKey,true);var c=document.querySelector('.card[data-id="'+id+'"]');if(c)c.focus()}
   function parseN(v,label){
     v=v.replace(/[\s,]/g,'');
@@ -1221,10 +1244,10 @@ function openEdit(id){
       var key=norm(name);
       if(Object.keys(ITEMS).some(function(x){return norm(ITEMS[x].name)===key})){f('err').textContent='That name is already in your list.';f('name').focus();return}
     }
-    it.name=name;it.keys=k.v;it.ka=a.v;it.sp=q.v;it.url=url;
+    it.name=name;it.keys=k.v;it.ka=a.v;it.sp=q.v;it.url=url;it.tags=parseTags(f('tags').value);
     if(adding){
       id=nextId();it.id=id;ITEMS[id]=it;SO.unsorted.push(id);
-      $('so-search').value='';
+      resetFilters();
       soStatus.textContent='Added '+name+' to Unsorted.';
     }
     saveSort();focusId=id;renderSort();close();
@@ -1269,26 +1292,49 @@ function openEdit(id){
 
 
 /* ---------- search, add to unsorted, add a character ---------- */
-$('so-search').addEventListener('input',function(){
+function onFilterChange(){
   if(SEL.zone==='unsorted'){SEL.ids=SEL.ids.filter(matchQ);if(!SEL.ids.length)SEL={ids:[],zone:null,anchor:null}}
   renderSort();zoneU.scrollTop=0;
-});
+}
+$('so-search').addEventListener('input',onFilterChange);
+$('so-froul').addEventListener('change',onFilterChange);
+$('so-fgen').addEventListener('change',onFilterChange);
 $('so-add').addEventListener('click',function(){openEdit(null)});
 $('so-append').addEventListener('click',function(){
-  var have={};Object.keys(ITEMS).forEach(function(k){have[norm(ITEMS[k].name)]=1});
-  var added=0,skipped=0;
+  var byName={};Object.keys(ITEMS).forEach(function(k){byName[norm(ITEMS[k].name)]=k});
+  var over=$('so-overwrite').checked,added=0,updated=0,same=0,urlChanged=false;
+  function empty(v){return v===null||v===undefined||v===''}
+  var seenNew={};
   soIn.value.split(/\r?\n/).forEach(function(line){
     var p=parseSortLine(line);if(!p)return;
-    var k=norm(p.name);
-    if(have[k]){skipped++;return}
-    have[k]=1;var id=nextId();p.id=id;ITEMS[id]=p;SO.unsorted.push(id);added++;
+    var k=norm(p.name),ex=byName[k];
+    if(ex){
+      var it=ITEMS[ex],ch=false;
+      ['keys','ka','sp','url','tags'].forEach(function(f){
+        var nv=p[f];if(empty(nv)||(f==='tags'&&!nv.length))return;
+        var cur=it[f],curEmpty=empty(cur)||(f==='tags'&&!cur.length),diff=(f==='tags')?(JSON.stringify(nv)!==JSON.stringify(cur)):(nv!==cur);
+        if(curEmpty||(over&&diff)){
+          if(f==='url')urlChanged=true;
+          it[f]=nv;ch=true;
+        }
+      });
+      if(ch&&!seenNew[ex]){updated++;seenNew[ex]=1}else if(!ch&&!seenNew[ex])same++;
+      return;
+    }
+    var id=nextId();p.id=id;ITEMS[id]=p;SO.unsorted.push(id);byName[k]=id;seenNew[id]=1;added++;
   });
-  if(!added&&!skipped){soStatus.textContent='Paste a character list first.';return}
+  if(!added&&!updated&&!same){soStatus.textContent='Paste a character list first.';return}
   soIn.value='';
   saveSort();renderSort();
-  soStatus.textContent='Added '+added+(added===1?' character':' characters')+' to Unsorted'+(skipped?' ('+skipped+' already in your list, skipped).':'.');
-  if(added)fetchImages();
+  var msg=[];
+  msg.push('Added '+added+(added===1?' character':' characters')+' to Unsorted');
+  if(updated)msg.push('updated '+updated+(updated===1?' character':' characters')+' with new values');
+  if(same)msg.push(same+' already in your list with nothing new');
+  soStatus.textContent=msg.join(', ')+'.';
+  if(added||urlChanged)fetchImages();
 });
+try{if(localStorage.getItem('mudae-sorter-overwrite')==='1')$('so-overwrite').checked=true}catch(e){}
+$('so-overwrite').addEventListener('change',function(){try{localStorage.setItem('mudae-sorter-overwrite',$('so-overwrite').checked?'1':'0')}catch(e){}});
 
 /* ---------- draggable divider ---------- */
 var SPKEY='mudae-sorter-split',colsEl=document.querySelector('.cols'),divEl=$('so-div'),splitPct=50;
