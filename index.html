@@ -110,15 +110,22 @@ body{overflow-x:clip}
 .zlbl{display:inline-flex;align-items:center;gap:6px;font-size:.9rem;font-weight:600;color:var(--muted);margin:0}
 .top::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);z-index:-1}
 .cols{--lc:1fr;--rc:1fr;display:grid;grid-template-columns:minmax(0,var(--lc)) 20px minmax(0,var(--rc));gap:0;align-items:stretch}
-.cols>.col{display:flex;flex-direction:column;min-width:0}
-.col .zone{flex:1 1 auto}
+.cols>.col{display:contents}
+.cols>.col:first-child>.zh{grid-column:1;grid-row:1}
+.cols>.col:first-child>.zone{grid-column:1;grid-row:2}
+.cols>.divider{grid-column:2;grid-row:1/3}
+.cols>.col:last-child>.zh{grid-column:3;grid-row:1}
+.cols>.col:last-child>.zone{grid-column:3;grid-row:2}
+.zh{align-content:flex-start;align-self:end}
+.cols .zone{min-width:0}
+@media (min-width:901px){.zone{overscroll-behavior:contain}}
 .divider{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;border-radius:6px}
 .divider::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:var(--line);transition:background .15s}
 .divider::after{content:"";position:absolute;top:50%;left:50%;width:6px;height:36px;margin:-18px 0 0 -3px;border-left:2px dotted var(--muted);border-right:2px dotted var(--muted);box-sizing:border-box;opacity:.0}
 .divider:hover::before,.divider:focus-visible::before,.dragging-div .divider::before{background:var(--accent)}
 .divider:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .dragging-div,.dragging-div *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
-@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.divider{display:none}.cols>div+div+div{margin-top:16px}}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.divider{display:none}.cols>.col:first-child>.zh,.cols>.col:first-child>.zone,.cols>.col:last-child>.zh,.cols>.col:last-child>.zone{grid-column:1;grid-row:auto}}
 .zh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px}
 .zh .wh{margin:0}
 .zsort{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.9rem}
