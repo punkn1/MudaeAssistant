@@ -107,8 +107,16 @@ body{overflow-x:clip}
 .themesw[aria-checked="true"] .knob{transform:translateX(16px)}
 .zone{resize:vertical}
 .top::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);z-index:-1}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
-@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols{--lc:1fr;--rc:1fr;display:grid;grid-template-columns:minmax(0,var(--lc)) 20px minmax(0,var(--rc));gap:0;align-items:stretch}
+.cols>.col{display:flex;flex-direction:column;min-width:0}
+.col .zone{flex:1 1 auto}
+.divider{align-self:stretch;position:relative;cursor:col-resize;touch-action:none;border-radius:6px}
+.divider::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:2px;background:var(--line);transition:background .15s}
+.divider::after{content:"";position:absolute;top:50%;left:50%;width:6px;height:36px;margin:-18px 0 0 -3px;border-left:2px dotted var(--muted);border-right:2px dotted var(--muted);box-sizing:border-box;opacity:.0}
+.divider:hover::before,.divider:focus-visible::before,.dragging-div .divider::before{background:var(--accent)}
+.divider:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dragging-div,.dragging-div *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.divider{display:none}.cols>div+div+div{margin-top:16px}}
 .zh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px}
 .zh .wh{margin:0}
 .zsort{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.9rem}
@@ -293,7 +301,7 @@ body{overflow-x:clip}
 <p class="status" id="so-cstatus" role="status"></p>
 
 <div class="cols">
-<div>
+<div class="col">
 <div class="zh"><h2 class="wh">Unsorted <span id="so-ucount"></span></h2><select class="zsort" data-zone="unsorted" data-role="p" aria-label="Sort Unsorted by"><option value="">Sort by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
@@ -303,7 +311,8 @@ body{overflow-x:clip}
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
-<div>
+<div class="divider" id="so-div" role="separator" aria-orientation="vertical" aria-label="Resize Unsorted and Sorted areas" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
+<div class="col">
 <div class="zh"><h2 class="wh">Sorted <span id="so-scount"></span></h2><select class="zsort" data-zone="sorted" data-role="p" aria-label="Sort Sorted by"><option value="">Sort by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
@@ -318,7 +327,7 @@ body{overflow-x:clip}
 
 <div class="row">
 <button id="so-resetsz" type="button" class="ghost">Reset area sizes</button>
-<span class="status">Drag the bottom-right corner of an area to resize it.</span>
+<span class="status">Drag the bottom-right corner of an area to change its height, or the bar between the areas to change their widths.</span>
 </div>
 <div class="row">
 <label class="chk" for="so-nitro"><input type="checkbox" id="so-nitro"> Nitro (messages up to 4,000 characters instead of 2,000)</label>
@@ -1215,6 +1224,40 @@ function openEdit(id){
   sync();
 })();
 
+
+/* ---------- draggable divider ---------- */
+var SPKEY='mudae-sorter-split',colsEl=document.querySelector('.cols'),divEl=$('so-div'),splitPct=50;
+function setSplit(pct,save){
+  splitPct=Math.max(20,Math.min(80,pct));
+  colsEl.style.setProperty('--lc',splitPct+'fr');colsEl.style.setProperty('--rc',(100-splitPct)+'fr');
+  divEl.setAttribute('aria-valuenow',String(Math.round(splitPct)));
+  if(save){try{if(Math.round(splitPct)===50)localStorage.removeItem(SPKEY);else localStorage.setItem(SPKEY,String(Math.round(splitPct*10)/10))}catch(e){}}
+}
+divEl.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  try{divEl.setPointerCapture(e.pointerId)}catch(x){}
+  document.body.classList.add('dragging-div');divEl.dataset.drag='1';
+});
+divEl.addEventListener('pointermove',function(e){
+  if(!divEl.dataset.drag)return;
+  var r=colsEl.getBoundingClientRect(),w=r.width-20;
+  if(w<=0)return;
+  setSplit((e.clientX-r.left-10)/w*100,false);
+});
+function endDrag(){
+  if(!divEl.dataset.drag)return;
+  delete divEl.dataset.drag;document.body.classList.remove('dragging-div');setSplit(splitPct,true);
+}
+divEl.addEventListener('pointerup',endDrag);divEl.addEventListener('pointercancel',endDrag);
+divEl.addEventListener('dblclick',function(){setSplit(50,true)});
+divEl.addEventListener('keydown',function(e){
+  var step=e.shiftKey?10:2;
+  if(e.key==='ArrowLeft'){e.preventDefault();setSplit(splitPct-step,true)}
+  else if(e.key==='ArrowRight'){e.preventDefault();setSplit(splitPct+step,true)}
+  else if(e.key==='Home'||e.key==='Enter'){e.preventDefault();setSplit(50,true)}
+});
+try{var sp=parseFloat(localStorage.getItem(SPKEY));if(sp>=20&&sp<=80)setSplit(sp,false)}catch(e){}
+
 /* ---------- resizable areas ---------- */
 var HKEY='mudae-sorter-heights',zones=[zoneU,zoneS];
 function saveHeights(){
@@ -1226,6 +1269,11 @@ function saveHeights(){
 var saveTimer=null;
 function onZoneStyle(z){
   if(z.style.height&&z.style.maxHeight!=='none')z.style.maxHeight='none';
+  if(z.style.height){
+    zones.forEach(function(o){
+      if(o!==z&&(o.style.height!==z.style.height||o.style.maxHeight!=='none')){o.style.maxHeight='none';o.style.height=z.style.height}
+    });
+  }
   clearTimeout(saveTimer);saveTimer=setTimeout(saveHeights,400);
 }
 if(window.MutationObserver)zones.forEach(function(z){
@@ -1233,6 +1281,7 @@ if(window.MutationObserver)zones.forEach(function(z){
 });
 $('so-resetsz').addEventListener('click',function(){
   zones.forEach(function(z){z.style.height='';z.style.maxHeight=''});
+  setSplit(50,true);
   try{localStorage.removeItem(HKEY)}catch(e){}
 });
 try{
