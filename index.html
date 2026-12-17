@@ -96,6 +96,10 @@ p.status{margin:0 0 16px}
 .ico{width:1.25em;height:1.25em;flex:none}
 main.wide{max-width:1800px}
 main.wide .top{max-width:828px;margin-left:auto;margin-right:auto}
+main.wide .top{position:static}
+main.wide .top::before{display:none}
+body{overflow-x:clip}
+.top::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);z-index:-1}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .zh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px}
@@ -754,8 +758,21 @@ function moveMany(ids,zoneName,idx){
   saveSort();renderSort();
 }
 function moveTo(id,zoneName,idx){moveMany([id],zoneName,idx)}
+var SFIELDS=[['keys','Keys'],['ka','ka'],['sp','Spheres']];
+function buildSecondary(zn){
+  var sel=sortSel(zn,'s'),pv=sortSel(zn,'p').value,pf=pv?pv.split('-')[0]:'',old=sel.value;
+  sel.textContent='';
+  var o=document.createElement('option');o.value='';o.textContent='then by\u2026';sel.appendChild(o);
+  SFIELDS.forEach(function(f){
+    if(f[0]===pf)return;
+    [['desc','high to low'],['asc','low to high']].forEach(function(d){
+      var op=document.createElement('option');op.value=f[0]+'-'+d[0];op.textContent=f[1]+': '+d[1];sel.appendChild(op);
+    });
+  });
+  sel.value=old;if(sel.value!==old)sel.value='';
+}
 function sortSel(zn,role){return document.querySelector('.zsort[data-zone="'+zn+'"][data-role="'+role+'"]')}
-function resetSortUI(zn){if(sortSel(zn,'p')){sortSel(zn,'p').value='';sortSel(zn,'s').value=''}}
+function resetSortUI(zn){if(sortSel(zn,'p')){sortSel(zn,'p').value='';sortSel(zn,'s').value='';buildSecondary(zn)}}
 function sortZone(zn){
   var modes=[sortSel(zn,'p').value,sortSel(zn,'s').value].filter(Boolean);
   if(!modes.length)return;
@@ -768,8 +785,9 @@ function sortZone(zn){
   });
   saveSort();renderSort();
 }
+buildSecondary('unsorted');buildSecondary('sorted');
 document.querySelectorAll('.zsort').forEach(function(sel){
-  sel.addEventListener('change',function(){sortZone(sel.dataset.zone)});
+  sel.addEventListener('change',function(){if(sel.dataset.role==='p')buildSecondary(sel.dataset.zone);sortZone(sel.dataset.zone)});
 });
 
 /* drag and drop */
