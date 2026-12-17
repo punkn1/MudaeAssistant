@@ -317,7 +317,7 @@ body{overflow-x:clip}
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="unsorted" data-role="s" aria-label="Then sort Unsorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
-<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="both">Both</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="both">Both</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label></div>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="all">All</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="all">All</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
 <div class="divider" id="so-div" role="separator" aria-orientation="vertical" aria-label="Resize Unsorted and Sorted areas" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -783,7 +783,7 @@ function makeCard(it){
 var PARTS=[];
 function searchQ(){var e=$('so-search');return e?norm(e.value):''}
 function hasTag(it,list){var t=it.tags||[];return list.some(function(x){return t.indexOf(x)>-1})}
-function filtersActive(){return !!searchQ()||$('so-froul').value!=='both'||$('so-fgen').value!=='both'}
+function filtersActive(){return !!searchQ()||$('so-froul').value!=='all'||$('so-fgen').value!=='all'}
 function matchQ(id){
   var it=ITEMS[id],q=searchQ();
   if(q&&norm(it.name).indexOf(q)<0)return false;
@@ -794,7 +794,7 @@ function matchQ(id){
   if(g==='husbando'&&!hasTag(it,['ha','hg']))return false;
   return true;
 }
-function resetFilters(){$('so-search').value='';$('so-froul').value='both';$('so-fgen').value='both'}
+function resetFilters(){$('so-search').value='';$('so-froul').value='all';$('so-fgen').value='all'}
 function nextId(){var m=-1;Object.keys(ITEMS).forEach(function(k){var n=parseInt(k.slice(1),10);if(n>m)m=n});return 'c'+(m+1)}
 function getLimit(){return $('so-nitro').checked?4000:2000}
 function buildParts(){
