@@ -99,7 +99,16 @@ main.wide .top{max-width:828px;margin-left:auto;margin-right:auto}
 main.wide .top{position:relative}
 main.wide .top::before{display:none}
 body{overflow-x:clip}
-.themesw{position:absolute;top:16px;right:0;display:flex;align-items:center;gap:8px;padding:4px 6px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;border-radius:8px}
+.hdrtools{position:absolute;top:12px;right:0;display:flex;align-items:center;gap:10px}
+.bkbtn{padding:6px 14px;font-size:.9rem}
+@media (max-width:540px){.hdrtools{position:static;justify-content:flex-end;margin-bottom:4px}}
+.mback[hidden]{display:none}
+.bkdlg{max-width:560px;max-height:90vh;overflow:auto}
+.mdlg label.chk{display:inline-flex;margin:0}
+.mdlg input[type=checkbox]{width:auto}
+.mdlg textarea{width:100%;box-sizing:border-box}
+.bkdlg textarea{min-height:90px;height:90px}
+.themesw{display:flex;align-items:center;gap:8px;padding:4px 6px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;border-radius:8px}
 .themesw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .themesw .trk{position:relative;width:38px;height:22px;border-radius:11px;background:var(--line);transition:background .15s}
 .themesw .knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.35)}
@@ -152,7 +161,7 @@ body{overflow-x:clip}
 <body>
 <main>
 <header class="top">
-<button type="button" id="themesw" class="themesw" role="switch" aria-checked="false" aria-label="Dark mode"><span class="trk"><span class="knob"></span></span><span>Dark mode</span></button>
+<div class="hdrtools"><button type="button" id="bk-open" class="ghost bkbtn" aria-haspopup="dialog">Backup</button><button type="button" id="themesw" class="themesw" role="switch" aria-checked="false" aria-label="Dark mode"><span class="trk"><span class="knob"></span></span><span>Dark mode</span></button></div>
 <h1>Mudae Assistant</h1>
 <div class="tabs" role="tablist" aria-label="Tools">
 <button type="button" class="tab" role="tab" id="t-fmt" aria-selected="true" aria-controls="tab-fmt">List formatter</button>
@@ -357,7 +366,33 @@ body{overflow-x:clip}
 <textarea id="so-out" readonly placeholder="The sort command appears here once characters are in Sorted"></textarea>
 <div id="so-more"></div>
 </section>
+
+
 </main>
+<div class="mback" id="bk-modal" hidden>
+<div class="mdlg bkdlg" role="dialog" aria-modal="true" aria-labelledby="bk-h">
+<h2 class="wh" id="bk-h">Backup and restore</h2>
+<p class="sub">Save your wishlist, likelist and Sorter characters and order to a file or to text, so you can restore them on another computer or after clearing your browser. Images are not included. They are downloaded again from their links.</p>
+<div class="row">
+<label class="chk"><input type="checkbox" id="bk-wish" checked> Wishlist and likelist</label>
+<label class="chk"><input type="checkbox" id="bk-sort" checked> Sorter characters and order</label>
+</div>
+<div class="row">
+<button id="bk-expfile" type="button">Export to file</button>
+<button id="bk-copy" type="button" class="ghost">Copy backup as text</button>
+<button id="bk-impfile" type="button" class="ghost">Import from file</button>
+<input id="bk-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+</div>
+<label for="bk-text">Or paste backup text here to import it</label>
+<textarea id="bk-text" placeholder="Paste text you copied with Copy backup as text"></textarea>
+<div class="row">
+<button id="bk-imptext" type="button" class="ghost">Import pasted text</button>
+<span class="status" id="bk-status" role="status"></span>
+</div>
+<p class="status">Importing replaces the checked parts of what is saved here now.</p>
+<div class="mrow"><button type="button" class="ghost" id="bk-close">Close</button></div>
+</div>
+</div>
 <script>
 var inp=document.getElementById("in"),out=document.getElementById("out"),fmt=document.getElementById("fmt"),clr=document.getElementById("clr"),copyBtn=document.getElementById("copy"),status=document.getElementById("status");
 
@@ -1275,6 +1310,109 @@ function openEdit(id){
   f('name').focus();f('name').select();
 }
 
+
+
+/* ---------- backup and restore ---------- */
+var bkStatus=$('bk-status');
+function bkSay(t){bkStatus.textContent=t}
+function cleanItem(id,it){
+  if(!/^c\d+$/.test(id)||!it||typeof it!=='object'||typeof it.name!=='string'||!it.name.trim())return null;
+  function n(v){return (typeof v==='number'&&isFinite(v)&&v>=0)?Math.round(v):null}
+  var url=(typeof it.url==='string'&&/^https?:\/\//i.test(it.url))?it.url:'';
+  var tags=Array.isArray(it.tags)?it.tags.filter(function(t){return ['wa','wg','ha','hg'].indexOf(t)>-1}):[];
+  return {id:id,name:it.name.replace(/\s+/g,' ').trim(),keys:n(it.keys),ka:n(it.ka),sp:n(it.sp),url:url,tags:tags};
+}
+function bkBuild(){
+  var o={app:'mudae-assistant',version:1,exported:new Date().toISOString()};
+  if($('bk-wish').checked)o.wishlist={wl:S.wl.slice(),ll:S.ll.slice(),slots:S.slots};
+  if($('bk-sort').checked)o.sorter={items:ITEMS,unsorted:SO.unsorted,sorted:SO.sorted};
+  return o;
+}
+function bkApply(text){
+  var d;
+  try{d=JSON.parse(text)}catch(e){bkSay('That is not a valid backup. Nothing was changed.');return}
+  if(!d||d.app!=='mudae-assistant'||(!d.wishlist&&!d.sorter)){bkSay('That does not look like a backup from this page. Nothing was changed.');return}
+  var done=[];
+  if($('bk-wish').checked&&d.wishlist){
+    var w=d.wishlist;
+    S.wl=strings(w.wl);S.ll=strings(w.ll);
+    S.slots=(typeof w.slots==='string'||typeof w.slots==='number')?String(w.slots):'';
+    slots.value=S.slots;prune();persist();render();wreset();
+    done.push(S.wl.length+' on wishlist, '+S.ll.length+' on likelist');
+  }
+  if($('bk-sort').checked&&d.sorter&&d.sorter.items&&typeof d.sorter.items==='object'){
+    var items={},src=d.sorter.items;
+    Object.keys(src).forEach(function(id){var c=cleanItem(id,src[id]);if(c)items[id]=c});
+    var seen={};
+    function ids(a){return (Array.isArray(a)?a:[]).filter(function(id){if(typeof id!=='string'||!items[id]||seen[id])return false;seen[id]=1;return true})}
+    var srt=ids(d.sorter.sorted),uns=ids(d.sorter.unsorted);
+    Object.keys(items).forEach(function(id){if(!seen[id]){seen[id]=1;uns.push(id)}});
+    ITEMS=items;SO={unsorted:uns,sorted:srt};
+    SEL={ids:[],zone:null,anchor:null};resetFilters();
+    resetSortUI('unsorted');resetSortUI('sorted');
+    saveSort();renderSort();fetchImages();
+    done.push(uns.length+' unsorted, '+srt.length+' sorted');
+  }
+  bkSay(done.length?'Imported: '+done.join('; ')+'.':'Nothing to import for the checked parts.');
+}
+function bkHasData(){
+  return ($('bk-wish').checked&&(S.wl.length||S.ll.length))||($('bk-sort').checked&&Object.keys(ITEMS).length);
+}
+function armThen(btn,fn){
+  if(!bkHasData()){fn();return}
+  if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label;fn();return}
+  btn.dataset.label=btn.textContent;btn.dataset.armed='1';btn.textContent='Click again to replace';
+  setTimeout(function(){if(btn.dataset.armed==='1'){btn.dataset.armed='';btn.textContent=btn.dataset.label}},4000);
+}
+$('bk-expfile').addEventListener('click',function(){
+  if(!$('bk-wish').checked&&!$('bk-sort').checked){bkSay('Check at least one part to export.');return}
+  var json=JSON.stringify(bkBuild()),blob=new Blob([json],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='mudae-assistant-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  bkSay('Exported a file ('+Math.max(1,Math.round(json.length/1024))+' KB).');
+});
+$('bk-copy').addEventListener('click',function(){
+  if(!$('bk-wish').checked&&!$('bk-sort').checked){bkSay('Check at least one part to export.');return}
+  var json=JSON.stringify(bkBuild());
+  copyText(json,function(){bkSay('Copied backup text ('+Math.max(1,Math.round(json.length/1024))+' KB). Paste it somewhere safe.')});
+});
+$('bk-impfile').addEventListener('click',function(){$('bk-file').click()});
+$('bk-file').addEventListener('change',function(){
+  var f=this.files&&this.files[0],input=this;
+  if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){input.value='';bkApply(String(r.result))};
+  r.onerror=function(){input.value='';bkSay('Could not read that file.')};
+  r.readAsText(f);
+});
+$('bk-imptext').addEventListener('click',function(){
+  var t=$('bk-text').value.trim();
+  if(!t){bkSay('Paste backup text first.');return}
+  var btn=this;armThen(btn,function(){bkApply(t);$('bk-text').value=''});
+});
+
+
+/* ---------- backup dialog open/close ---------- */
+(function(){
+  var modal=$('bk-modal'),openBtn=$('bk-open');
+  function onKey(e){
+    if(modal.hidden)return;
+    if(e.key==='Escape'){e.preventDefault();close()}
+    else if(e.key==='Tab'){
+      var els=Array.prototype.filter.call(modal.querySelectorAll('input:not([hidden]),button,textarea'),function(x){return !x.disabled&&x.offsetParent!==null});
+      if(!els.length)return;
+      var first=els[0],last=els[els.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  }
+  function open(){modal.hidden=false;document.addEventListener('keydown',onKey);$('bk-wish').focus()}
+  function close(){modal.hidden=true;document.removeEventListener('keydown',onKey);openBtn.focus()}
+  openBtn.addEventListener('click',open);
+  $('bk-close').addEventListener('click',close);
+  modal.addEventListener('mousedown',function(e){if(e.target===modal)close()});
+})();
 
 /* ---------- dark mode switch ---------- */
 (function(){
