@@ -106,6 +106,7 @@ body{overflow-x:clip}
 .themesw[aria-checked="true"] .trk{background:var(--accent)}
 .themesw[aria-checked="true"] .knob{transform:translateX(16px)}
 .zone{resize:vertical}
+.zsearch{width:200px;margin:0}
 .top::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);z-index:-1}
 .cols{--lc:1fr;--rc:1fr;display:grid;grid-template-columns:minmax(0,var(--lc)) 20px minmax(0,var(--rc));gap:0;align-items:stretch}
 .cols>.col{display:flex;flex-direction:column;min-width:0}
@@ -163,6 +164,7 @@ body{overflow-x:clip}
 <button type="button" class="chip" data-v="wish" aria-pressed="false">wish</button>
 <button type="button" class="chip" data-v="adc" aria-pressed="false">adc</button>
 <button type="button" class="chip" data-v="ly" aria-pressed="false">ly</button>
+<button type="button" class="chip" data-v="disable" aria-pressed="false">disable</button>
 </div>
 
 <label for="in">Paste your list</label>
@@ -288,7 +290,9 @@ body{overflow-x:clip}
 <label for="so-in">Character list</label>
 <textarea id="so-in" placeholder="Nazuna Nanakusa   +250% ·   (93) · 8,366 ka · 30,000 sp - https://mudae.net/uploads/..."></textarea>
 <div class="row">
-<button id="so-load" type="button">Load list</button>
+<button id="so-load" type="button" title="Replaces everything in Unsorted and Sorted">Load list (replace all)</button>
+<button id="so-append" type="button" title="Adds the pasted characters to the end of Unsorted">Add to unsorted list</button>
+<button id="so-add" type="button" class="ghost">Add a character</button>
 <button id="so-clr" type="button" class="ghost">Clear all</button>
 <span class="status" id="so-status" role="status"></span>
 </div>
@@ -308,7 +312,7 @@ body{overflow-x:clip}
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="unsorted" data-role="s" aria-label="Then sort Unsorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
-<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select></div>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
 <div class="divider" id="so-div" role="separator" aria-orientation="vertical" aria-label="Resize Unsorted and Sorted areas" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -775,6 +779,9 @@ function makeCard(it){
 }
 
 var PARTS=[];
+function searchQ(){var e=$('so-search');return e?norm(e.value):''}
+function matchQ(id){var q=searchQ();return !q||norm(ITEMS[id].name).indexOf(q)>-1}
+function nextId(){var m=-1;Object.keys(ITEMS).forEach(function(k){var n=parseInt(k.slice(1),10);if(n>m)m=n});return 'c'+(m+1)}
 function getLimit(){return $('so-nitro').checked?4000:2000}
 function buildParts(){
   var names=SO.sorted.map(function(id){return ITEMS[id].name}),limit=getLimit(),chunks=[],cur=[],len=5,start=0,fresh=0;
@@ -816,22 +823,25 @@ function renderParts(){
 function renderSort(){
   [[zoneU,SO.unsorted],[zoneS,SO.sorted]].forEach(function(z){
     z[0].textContent='';
-    z[1].forEach(function(id){if(ITEMS[id])z[0].appendChild(makeCard(ITEMS[id]))});
+    var isU=z[0]===zoneU;
+    z[1].forEach(function(id){if(ITEMS[id]&&(!isU||matchQ(id)))z[0].appendChild(makeCard(ITEMS[id]))});
+    if(isU)z[0].dataset.empty=(z[1].length&&searchQ())?'No characters match the search.':'Loaded characters appear here';
   });
-  $('so-ucount').textContent='('+SO.unsorted.length+')';
+  $('so-ucount').textContent=searchQ()?'('+SO.unsorted.filter(matchQ).length+' of '+SO.unsorted.length+')':'('+SO.unsorted.length+')';
   $('so-scount').textContent='('+SO.sorted.length+')';
   PARTS=buildParts();renderParts();
   soCopied.textContent='';
   if(focusId){var f=document.querySelector('.card[data-id="'+focusId+'"]');if(f)f.focus();focusId=null}
 }
 
-function moveMany(ids,zoneName,idx){
+function moveMany(ids,zoneName,idx,beforeId){
   var from=SO.sorted.indexOf(ids[0])>-1?SO.sorted:SO.unsorted;
   resetSortUI(from===SO.sorted?'sorted':'unsorted');resetSortUI(zoneName);
   ids=ids.slice().sort(function(a,b){return from.indexOf(a)-from.indexOf(b)});
   SO.unsorted=SO.unsorted.filter(function(x){return ids.indexOf(x)<0});
   SO.sorted=SO.sorted.filter(function(x){return ids.indexOf(x)<0});
   var arr=zoneName==='sorted'?SO.sorted:SO.unsorted;
+  if(beforeId!==undefined){var bi=beforeId===null?-1:arr.indexOf(beforeId);idx=bi>-1?bi:arr.length}
   if(idx===undefined||idx>arr.length)idx=arr.length;
   Array.prototype.splice.apply(arr,[idx,0].concat(ids));
   SEL={ids:[],zone:null,anchor:null};
@@ -899,7 +909,7 @@ function clearDrag(){
   z.addEventListener('click',function(e){
     var c=e.target.closest&&e.target.closest('.card');
     if(!c){clearSel();return}
-    var id=c.dataset.id,arr=zn==='sorted'?SO.sorted:SO.unsorted;
+    var id=c.dataset.id,arr=zn==='sorted'?SO.sorted:SO.unsorted.filter(matchQ);
     if(SEL.zone!==zn)SEL={ids:[],zone:zn,anchor:null};
     if(e.shiftKey&&SEL.anchor&&arr.indexOf(SEL.anchor)>-1){
       var a=arr.indexOf(SEL.anchor),b=arr.indexOf(id),lo=Math.min(a,b),hi=Math.max(a,b),range=arr.slice(lo,hi+1);
@@ -925,8 +935,9 @@ function clearDrag(){
     if(!dragId)return;
     e.preventDefault();
     var ids=DRAG.slice(),cs=cardsIn(z),i=dropIndex(cs,e.clientX,e.clientY);
+    var beforeId=cs[i]?cs[i].dataset.id:null;
     clearDrag();
-    moveMany(ids,zn,i);
+    moveMany(ids,zn,i,beforeId);
   });
   z.addEventListener('dblclick',function(e){
     var c=e.target.closest&&e.target.closest('.card');if(!c)return;
@@ -1023,7 +1034,7 @@ function loadList(){
     var id='c'+(n++);p.id=id;items[id]=p;ids.push(id);
   });
   if(!ids.length){soStatus.textContent='Paste a character list first.';return}
-  ITEMS=items;SO={unsorted:ids,sorted:[]};SEL={ids:[],zone:null,anchor:null};
+  ITEMS=items;SO={unsorted:ids,sorted:[]};$('so-search').value='';SEL={ids:[],zone:null,anchor:null};
   soIn.value='';
   saveSort();renderSort();
   soStatus.textContent=ids.length+(ids.length===1?' character':' characters')+' loaded into Unsorted.';
@@ -1151,10 +1162,11 @@ document.addEventListener('keydown',function(e){
 });
 
 function openEdit(id){
-  var it=ITEMS[id];if(!it)return;
+  var adding=(id===null);
+  var it=adding?{name:'',keys:null,ka:null,sp:null,url:''}:ITEMS[id];if(!it)return;
   var back=document.createElement('div');back.className='mback';
   var d=document.createElement('div');d.className='mdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','ed-h');
-  d.innerHTML='<h2 id="ed-h">Edit character</h2>'
+  d.innerHTML='<h2 id="ed-h">'+(adding?'Add a character':'Edit character')+'</h2>'
    +'<label for="ed-name">Name</label><input id="ed-name" type="text" autocomplete="off">'
    +'<div class="grid3"><div><label for="ed-keys">Keys</label><input id="ed-keys" type="text" inputmode="numeric" autocomplete="off"></div>'
    +'<div><label for="ed-ka">ka</label><input id="ed-ka" type="text" inputmode="numeric" autocomplete="off"></div>'
@@ -1184,7 +1196,16 @@ function openEdit(id){
     var bad=k.err||a.err||q.err;
     if(bad){f('err').textContent=bad;return}
     var url=f('url').value.trim(),urlChanged=url!==(it.url||'');
+    if(adding){
+      var key=norm(name);
+      if(Object.keys(ITEMS).some(function(x){return norm(ITEMS[x].name)===key})){f('err').textContent='That name is already in your list.';f('name').focus();return}
+    }
     it.name=name;it.keys=k.v;it.ka=a.v;it.sp=q.v;it.url=url;
+    if(adding){
+      id=nextId();it.id=id;ITEMS[id]=it;SO.unsorted.push(id);
+      $('so-search').value='';
+      soStatus.textContent='Added '+name+' to Unsorted.';
+    }
     saveSort();focusId=id;renderSort();close();
     if(urlChanged)fetchImages();
   }
@@ -1224,6 +1245,29 @@ function openEdit(id){
   sync();
 })();
 
+
+
+/* ---------- search, add to unsorted, add a character ---------- */
+$('so-search').addEventListener('input',function(){
+  if(SEL.zone==='unsorted'){SEL.ids=SEL.ids.filter(matchQ);if(!SEL.ids.length)SEL={ids:[],zone:null,anchor:null}}
+  renderSort();zoneU.scrollTop=0;
+});
+$('so-add').addEventListener('click',function(){openEdit(null)});
+$('so-append').addEventListener('click',function(){
+  var have={};Object.keys(ITEMS).forEach(function(k){have[norm(ITEMS[k].name)]=1});
+  var added=0,skipped=0;
+  soIn.value.split(/\r?\n/).forEach(function(line){
+    var p=parseSortLine(line);if(!p)return;
+    var k=norm(p.name);
+    if(have[k]){skipped++;return}
+    have[k]=1;var id=nextId();p.id=id;ITEMS[id]=p;SO.unsorted.push(id);added++;
+  });
+  if(!added&&!skipped){soStatus.textContent='Paste a character list first.';return}
+  soIn.value='';
+  saveSort();renderSort();
+  soStatus.textContent='Added '+added+(added===1?' character':' characters')+' to Unsorted'+(skipped?' ('+skipped+' already in your list, skipped).':'.');
+  if(added)fetchImages();
+});
 
 /* ---------- draggable divider ---------- */
 var SPKEY='mudae-sorter-split',colsEl=document.querySelector('.cols'),divEl=$('so-div'),splitPct=50;
