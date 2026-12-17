@@ -144,6 +144,13 @@ body{overflow-x:clip}
 .cmenu button:hover,.cmenu button:focus-visible{background:var(--ghost);outline:none}
 .cmenu button[disabled]{color:var(--muted);cursor:default;background:transparent}
 .cmenu .danger{color:#d92d20}
+.cmenu .ck{display:inline-block;width:1.3em;color:var(--accent)}
+.cmenu .sub{max-height:60vh;overflow:auto}
+.catrow{display:flex;gap:8px;align-items:center;margin:8px 0}
+.catrow input{flex:1;min-width:0}
+.catrow .n{opacity:.7;font-size:.85rem;min-width:6.5em;text-align:right}
+.catrow .lock{opacity:.7;font-size:.85rem;min-width:176px;text-align:right}
+.catlist{max-height:55vh;overflow:auto}
 .cmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 .mback{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .mdlg{width:100%;max-width:420px;background:var(--surface);color:var(--text);border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
@@ -334,7 +341,7 @@ body{overflow-x:clip}
 <option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><select class="zsort" data-zone="unsorted" data-role="s" aria-label="Then sort Unsorted by"><option value="">then by…</option>
 <option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
 <option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
-<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="all">All</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="all">All</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label></div>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select><input class="msearch zsearch" id="so-search" type="search" autocomplete="off" placeholder="Search Unsorted" aria-label="Search Unsorted"><label class="zlbl">Roulette <select class="zsort" id="so-froul"><option value="all">All</option><option value="anime">Animanga</option><option value="game">Game</option></select></label><label class="zlbl">Gender <select class="zsort" id="so-fgen"><option value="all">All</option><option value="waifu">Waifu</option><option value="husbando">Husbando</option></select></label><label class="zlbl">Category <select class="zsort" id="so-fcat"><option value="all">All</option></select></label></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
 </div>
 <div class="divider" id="so-div" role="separator" aria-orientation="vertical" aria-label="Resize Unsorted and Sorted areas" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -807,7 +814,7 @@ function makeCard(it){
   if(it.ka!==null&&it.ka!==undefined){bits.push(fmtNum(it.ka)+' ka');icons.push([KA_SVG,fmtNum(it.ka)])}
   if(it.sp!==null&&it.sp!==undefined){bits.push(fmtNum(it.sp)+' sp'+(it.sp===30000?' (MAX)':''));icons.push(['\uD83D\uDD34',it.sp===30000?'MAX':fmtNum(it.sp)])}
   if(selHas(it.id))c.classList.add('sel');
-  c.title=it.name+(bits.length?': '+bits.join(', '):'')+((it.tags&&it.tags.length)?' ('+it.tags.map(function(t){return '$'+t}).join(', ')+')':'');
+  c.title=it.name+(bits.length?': '+bits.join(', '):'')+((it.tags&&it.tags.length)?' ('+it.tags.map(function(t){return '$'+t}).join(', ')+')':'')+((it.cats&&it.cats.length)?' ['+it.cats.join(', ')+']':'');
   c.setAttribute('aria-label',c.title);
   attachImg(c);
   var nm=document.createElement('div');nm.className='nm';nm.textContent=it.name;c.appendChild(nm);
@@ -825,8 +832,38 @@ function makeCard(it){
 
 var PARTS=[];
 function searchQ(){var e=$('so-search');return e?norm(e.value):''}
+var CKEY='mudae-sorter-cats',CATS=['Favorites'];
+function saveCats(){try{localStorage.setItem(CKEY,JSON.stringify(CATS))}catch(e){}}
+function loadCats(){
+  try{var a=JSON.parse(localStorage.getItem(CKEY)||'null');if(Array.isArray(a))a.forEach(function(n){addCatName(n,true)})}catch(e){}
+  Object.keys(ITEMS).forEach(function(id){(ITEMS[id].cats||[]).forEach(function(n){addCatName(n,true)})});
+}
+function cleanCatName(n){return String(n||'').replace(/\s+/g,' ').trim().slice(0,40)}
+function addCatName(n,quiet){
+  n=cleanCatName(n);if(!n)return null;
+  var low=n.toLowerCase();
+  for(var i=0;i<CATS.length;i++)if(CATS[i].toLowerCase()===low)return CATS[i];
+  CATS.push(n);if(!quiet){saveCats();buildCatSelect()}
+  return n;
+}
+function buildCatSelect(){
+  var sel=$('so-fcat');if(!sel)return;
+  var old=sel.value;sel.textContent='';
+  function o(v,t){var e=document.createElement('option');e.value=v;e.textContent=t;sel.appendChild(e)}
+  o('all','All');CATS.forEach(function(n){o('c:'+n,n)});o('none','No category');
+  sel.value=old;if(sel.value!==old)sel.value='all';
+}
+function inCat(it,name){return (it.cats||[]).indexOf(name)>-1}
+function setCat(ids,name,on){
+  ids.forEach(function(id){
+    var it=ITEMS[id];if(!it)return;
+    var c=(it.cats||[]).filter(function(x){return x!==name});
+    if(on)c.push(name);
+    it.cats=c;
+  });
+}
 function hasTag(it,list){var t=it.tags||[];return list.some(function(x){return t.indexOf(x)>-1})}
-function filtersActive(){return !!searchQ()||$('so-froul').value!=='all'||$('so-fgen').value!=='all'}
+function filtersActive(){return !!searchQ()||$('so-froul').value!=='all'||$('so-fgen').value!=='all'||$('so-fcat').value!=='all'}
 function matchQ(id){
   var it=ITEMS[id],q=searchQ();
   if(q&&norm(it.name).indexOf(q)<0)return false;
@@ -835,9 +872,12 @@ function matchQ(id){
   if(r==='game'&&!hasTag(it,['wg','hg']))return false;
   if(g==='waifu'&&!hasTag(it,['wa','wg']))return false;
   if(g==='husbando'&&!hasTag(it,['ha','hg']))return false;
+  var c=$('so-fcat').value;
+  if(c==='none'&&it.cats&&it.cats.length)return false;
+  if(c.indexOf('c:')===0&&!inCat(it,c.slice(2)))return false;
   return true;
 }
-function resetFilters(){$('so-search').value='';$('so-froul').value='all';$('so-fgen').value='all'}
+function resetFilters(){$('so-search').value='';$('so-froul').value='all';$('so-fgen').value='all';$('so-fcat').value='all'}
 function nextId(){var m=-1;Object.keys(ITEMS).forEach(function(k){var n=parseInt(k.slice(1),10);if(n>m)m=n});return 'c'+(m+1)}
 function getLimit(){return $('so-nitro').checked?4000:2000}
 function buildParts(){
@@ -1238,8 +1278,10 @@ showListCmd();
 $('so-listcmd').addEventListener('click',function(){var c=listCmd();copyText(c,function(){$('so-listmsg').textContent='Copied '+c})});
 
 /* ---------- right-click menu, edit, front/back, delete ---------- */
-var menuEl=null,menuFrom=null,menuOpenedAt=0;
+var menuEl=null,subEl=null,catBtnEl=null,menuFrom=null,menuOpenedAt=0;
+function closeSub(){if(subEl){subEl.remove();subEl=null}if(catBtnEl)catBtnEl.setAttribute('aria-expanded','false')}
 function closeMenu(refocus){
+  closeSub();
   if(menuEl){menuEl.remove();menuEl=null}
   if(refocus&&menuFrom){var c=document.querySelector('.card[data-id="'+menuFrom+'"]');if(c)c.focus()}
   menuFrom=null;
@@ -1261,6 +1303,128 @@ function deleteItems(ids){
   saveSort();renderSort();
   soStatus.textContent='Deleted '+ids.length+(ids.length===1?' character.':' characters.');
 }
+function openSub(btn,ids,focusFirst){
+  if(subEl&&btn.getAttribute('aria-expanded')==='true'){if(focusFirst){var f0=subEl.querySelector('button');if(f0)f0.focus()}return}
+  closeSub();
+  var sub=document.createElement('div');sub.className='cmenu sub';sub.setAttribute('role','menu');sub.setAttribute('aria-label','Categories');
+  function add(label,checked,fn,isCheck){
+    var b=document.createElement('button');b.type='button';b.setAttribute('role',isCheck?'menuitemcheckbox':'menuitem');
+    if(isCheck){b.setAttribute('aria-checked',checked?'true':'false');var ck=document.createElement('span');ck.className='ck';ck.textContent=checked?'\u2713':'';b.appendChild(ck)}
+    b.appendChild(document.createTextNode(label));
+    b.addEventListener('click',fn);sub.appendChild(b);
+  }
+  CATS.forEach(function(name){
+    var all=ids.length>0&&ids.every(function(id){return ITEMS[id]&&inCat(ITEMS[id],name)});
+    add(name,all,function(){
+      var on=!all;setCat(ids,name,on);saveSort();closeMenu(false);renderSort();
+      soStatus.textContent=(on?'Added ':'Removed ')+ids.length+(ids.length===1?' character ':' characters ')+(on?'to ':'from ')+name+'.';
+    },true);
+  });
+  sub.appendChild(document.createElement('hr'));
+  add('Add New Category\u2026',false,function(){closeMenu(false);openCatDialog(ids)},false);
+  add('Manage Categories\u2026',false,function(){closeMenu(false);openManageCats()},false);
+  document.body.appendChild(sub);subEl=sub;btn.setAttribute('aria-expanded','true');
+  var pr=menuEl.getBoundingClientRect(),br=btn.getBoundingClientRect(),sr=sub.getBoundingClientRect();
+  var left=pr.right+2;if(left+sr.width>window.innerWidth-4)left=Math.max(4,pr.left-sr.width-2);
+  sub.style.left=left+'px';
+  sub.style.top=Math.max(4,Math.min(br.top-6,window.innerHeight-sr.height-4))+'px';
+  if(focusFirst){var f=sub.querySelector('button');if(f)f.focus()}
+}
+function openManageCats(){
+  var back=document.createElement('div');back.className='mback';
+  var d=document.createElement('div');d.className='mdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','mc-h');
+  d.innerHTML='<h2 id="mc-h">Manage Categories</h2><p style="margin:0 0 6px">Rename a category, or delete it. Deleting only removes the category. The characters stay.</p><div class="catlist" id="mc-list"></div><p class="merr" id="mc-err" role="alert"></p><div class="mrow"><button type="button" id="mc-done">Done</button></div>';
+  back.appendChild(d);document.body.appendChild(back);
+  var list=d.querySelector('#mc-list'),err=d.querySelector('#mc-err');
+  function count(n){return Object.keys(ITEMS).filter(function(id){return inCat(ITEMS[id],n)}).length}
+  function refresh(){saveCats();saveSort();buildCatSelect();renderSort()}
+  function draw(focusSel){
+    list.textContent='';
+    CATS.forEach(function(name,idx){
+      var row=document.createElement('div');row.className='catrow';
+      var inp=document.createElement('input');inp.type='text';inp.value=name;inp.maxLength=40;inp.setAttribute('aria-label','Name of category '+name);
+      var n=document.createElement('span');n.className='n';var c=count(name);n.textContent=c+(c===1?' character':' characters');
+      row.appendChild(inp);row.appendChild(n);
+      if(idx===0){
+        inp.disabled=true;
+        var l=document.createElement('span');l.className='lock';l.textContent='Built in';row.appendChild(l);
+      }else{
+        var sv=document.createElement('button');sv.type='button';sv.className='ghost';sv.textContent='Rename';sv.setAttribute('aria-label','Rename '+name);sv.disabled=true;
+        var del=document.createElement('button');del.type='button';del.className='ghost';del.textContent='Delete';del.setAttribute('aria-label','Delete '+name);
+        inp.addEventListener('input',function(){sv.disabled=cleanCatName(inp.value)===name;err.textContent=''});
+        function rename(){
+          var nn=cleanCatName(inp.value);
+          if(!nn){err.textContent='A category needs a name.';return}
+          var clash=CATS.some(function(x,i){return i!==idx&&x.toLowerCase()===nn.toLowerCase()});
+          if(clash){err.textContent='A category called "'+nn+'" already exists.';return}
+          var wasSel=$('so-fcat').value==='c:'+name;
+          Object.keys(ITEMS).forEach(function(id){var it=ITEMS[id];if(it.cats)it.cats=it.cats.map(function(x){return x===name?nn:x})});
+          CATS[idx]=nn;refresh();
+          if(wasSel){$('so-fcat').value='c:'+nn;onFilterChange()}
+          err.textContent='';soStatus.textContent='Renamed "'+name+'" to "'+nn+'".';draw(idx);
+        }
+        sv.addEventListener('click',rename);
+        inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();if(!sv.disabled)rename()}});
+        var armed=false,t=null;
+        del.addEventListener('click',function(){
+          if(!armed){armed=true;del.textContent='Confirm delete';clearTimeout(t);t=setTimeout(function(){armed=false;del.textContent='Delete'},4000);return}
+          var wasSel=$('so-fcat').value==='c:'+name;
+          Object.keys(ITEMS).forEach(function(id){var it=ITEMS[id];if(it.cats)it.cats=it.cats.filter(function(x){return x!==name})});
+          CATS.splice(idx,1);refresh();
+          if(wasSel){$('so-fcat').value='all';onFilterChange()}
+          err.textContent='';soStatus.textContent='Deleted category "'+name+'".';draw(null);
+          var nx=list.querySelector('button:not([disabled])');(nx||d.querySelector('#mc-done')).focus();
+        });
+        del.addEventListener('blur',function(){armed=false;del.textContent='Delete'});
+        row.appendChild(sv);row.appendChild(del);
+      }
+      list.appendChild(row);
+    });
+    if(focusSel!=null){var ins=list.querySelectorAll('input');if(ins[focusSel])ins[focusSel].focus()}
+  }
+  function close(){back.remove();document.removeEventListener('keydown',onKey,true)}
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+    else if(e.key==='Tab'){
+      var els=Array.prototype.filter.call(d.querySelectorAll('input,button'),function(x){return !x.disabled}),first=els[0],last=els[els.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  }
+  document.addEventListener('keydown',onKey,true);
+  d.querySelector('#mc-done').addEventListener('click',close);
+  back.addEventListener('mousedown',function(e){if(e.target===back)close()});
+  draw(null);d.querySelector('#mc-done').focus();
+}
+function openCatDialog(ids){
+  var back=document.createElement('div');back.className='mback';
+  var d=document.createElement('div');d.className='mdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','cd-h');
+  d.innerHTML='<h2 id="cd-h">Add New Category</h2><label for="cd-name">Category name</label><input id="cd-name" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Trade bait">'
+    +'<p class="merr" id="cd-err" role="alert"></p><div class="mrow"><button type="button" class="ghost" id="cd-cancel">Cancel</button><button type="button" id="cd-save">Create</button></div>';
+  back.appendChild(d);document.body.appendChild(back);
+  var inp=d.querySelector('#cd-name');
+  function close(){back.remove();document.removeEventListener('keydown',onKey,true)}
+  function save(){
+    var n=cleanCatName(inp.value);
+    if(!n){d.querySelector('#cd-err').textContent='Type a name for the category.';inp.focus();return}
+    var name=addCatName(n,false);
+    setCat(ids,name,true);saveSort();renderSort();close();
+    soStatus.textContent='Added '+ids.length+(ids.length===1?' character':' characters')+' to '+name+'.';
+  }
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+    else if(e.key==='Enter'&&e.target===inp){e.preventDefault();save()}
+    else if(e.key==='Tab'){
+      var els=d.querySelectorAll('input,button'),first=els[0],last=els[els.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  }
+  document.addEventListener('keydown',onKey,true);
+  d.querySelector('#cd-save').addEventListener('click',save);d.querySelector('#cd-cancel').addEventListener('click',close);
+  back.addEventListener('mousedown',function(e){if(e.target===back)close()});
+  inp.focus();
+}
 function openMenu(x,y,zn,cardId){
   closeMenu();menuOpenedAt=Date.now();
   if(!selHas(cardId)||SEL.zone!==zn){SEL={ids:[cardId],zone:zn,anchor:cardId};syncSel()}
@@ -1272,8 +1436,14 @@ function openMenu(x,y,zn,cardId){
     if(cls)b.className=cls;
     if(disabled)b.disabled=true;
     else b.addEventListener('click',function(){var from=menuFrom;closeMenu(false);fn(from)});
+    b.addEventListener('mouseenter',closeSub);
     m.appendChild(b);
   }
+  var cb=document.createElement('button');cb.type='button';cb.setAttribute('role','menuitem');cb.setAttribute('aria-haspopup','menu');cb.setAttribute('aria-expanded','false');
+  cb.textContent='Add to Category  \u25B8';catBtnEl=cb;
+  cb.addEventListener('mouseenter',function(){openSub(cb,ids,false)});
+  cb.addEventListener('click',function(){openSub(cb,ids,true)});
+  m.appendChild(cb);
   item(many?'Edit (select one card)':'Edit\u2026',function(id){openEdit(id)},'',many);
   item(many?'Move '+ids.length+' to front':'Move to front',function(){focusId=cardId;reorderEdge(zn,ids,true)});
   item(many?'Move '+ids.length+' to back':'Move to back',function(){focusId=cardId;reorderEdge(zn,ids,false)});
@@ -1304,15 +1474,26 @@ function openMenu(x,y,zn,cardId){
     openMenu(x,y,z.dataset.zone,c.dataset.id);
   });
 });
-document.addEventListener('mousedown',function(e){if(menuEl&&!menuEl.contains(e.target))closeMenu(false)});
-window.addEventListener('scroll',function(){if(menuEl&&Date.now()-menuOpenedAt>300)closeMenu(false)},true);
+document.addEventListener('mousedown',function(e){if(menuEl&&!menuEl.contains(e.target)&&!(subEl&&subEl.contains(e.target)))closeMenu(false)});
+window.addEventListener('scroll',function(e){
+  var t=e.target;if(t&&t.nodeType===1&&((menuEl&&menuEl.contains(t))||(subEl&&subEl.contains(t))))return;
+  if(menuEl&&Date.now()-menuOpenedAt>300)closeMenu(false);
+},true);
 window.addEventListener('resize',function(){closeMenu(false)});
 document.addEventListener('keydown',function(e){
   if(!menuEl)return;
-  if(e.key==='Escape'){e.preventDefault();closeMenu(true)}
-  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  var inSub=subEl&&subEl.contains(document.activeElement);
+  if(e.key==='Escape'){
     e.preventDefault();
-    var bs=Array.prototype.filter.call(menuEl.querySelectorAll('button'),function(b){return !b.disabled}),i=bs.indexOf(document.activeElement);
+    if(inSub){closeSub();if(catBtnEl)catBtnEl.focus()}else closeMenu(true);
+  }else if(e.key==='ArrowLeft'&&inSub){
+    e.preventDefault();closeSub();if(catBtnEl)catBtnEl.focus();
+  }else if(e.key==='ArrowRight'&&document.activeElement===catBtnEl){
+    e.preventDefault();catBtnEl.click();
+  }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    var root=inSub?subEl:menuEl;
+    var bs=Array.prototype.filter.call(root.querySelectorAll('button'),function(b){return !b.disabled}),i=bs.indexOf(document.activeElement);
     i=(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs[i].focus();
   }else if(e.key==='Tab'){closeMenu(true)}
 });
@@ -1393,12 +1574,13 @@ function cleanItem(id,it){
   function n(v){return (typeof v==='number'&&isFinite(v)&&v>=0)?Math.round(v):null}
   var url=(typeof it.url==='string'&&/^https?:\/\//i.test(it.url))?it.url:'';
   var tags=Array.isArray(it.tags)?it.tags.filter(function(t){return ['wa','wg','ha','hg'].indexOf(t)>-1}):[];
-  return {id:id,name:it.name.replace(/\s+/g,' ').trim(),keys:n(it.keys),ka:n(it.ka),sp:n(it.sp),url:url,tags:tags};
+  var cats=Array.isArray(it.cats)?it.cats.map(cleanCatName).filter(Boolean):[];
+  return {id:id,name:it.name.replace(/\s+/g,' ').trim(),keys:n(it.keys),ka:n(it.ka),sp:n(it.sp),url:url,tags:tags,cats:cats};
 }
 function bkBuild(){
   var o={app:'mudae-assistant',version:1,exported:new Date().toISOString()};
   if($('bk-wish').checked)o.wishlist={wl:S.wl.slice(),ll:S.ll.slice(),slots:S.slots};
-  if($('bk-sort').checked)o.sorter={items:ITEMS,unsorted:SO.unsorted,sorted:SO.sorted};
+  if($('bk-sort').checked)o.sorter={items:ITEMS,unsorted:SO.unsorted,sorted:SO.sorted,categories:CATS.slice()};
   return o;
 }
 function bkApply(text){
@@ -1421,6 +1603,9 @@ function bkApply(text){
     var srt=ids(d.sorter.sorted),uns=ids(d.sorter.unsorted);
     Object.keys(items).forEach(function(id){if(!seen[id]){seen[id]=1;uns.push(id)}});
     ITEMS=items;SO={unsorted:uns,sorted:srt};
+    if(Array.isArray(d.sorter.categories))d.sorter.categories.forEach(function(n){addCatName(n,true)});
+    Object.keys(items).forEach(function(id){items[id].cats.forEach(function(n){addCatName(n,true)})});
+    saveCats();buildCatSelect();
     SEL={ids:[],zone:null,anchor:null};resetFilters();
     resetSortUI('unsorted');resetSortUI('sorted');
     saveSort();renderSort();fetchImages();
@@ -1517,6 +1702,7 @@ function onFilterChange(){
 $('so-search').addEventListener('input',onFilterChange);
 $('so-froul').addEventListener('change',onFilterChange);
 $('so-fgen').addEventListener('change',onFilterChange);
+$('so-fcat').addEventListener('change',onFilterChange);
 $('so-add').addEventListener('click',function(){openEdit(null)});
 $('so-append').addEventListener('click',function(){
   var byName={};Object.keys(ITEMS).forEach(function(k){byName[norm(ITEMS[k].name)]=k});
@@ -1621,6 +1807,7 @@ try{
 try{if(localStorage.getItem('mudae-sorter-nitro')==='1')$('so-nitro').checked=true}catch(e){}
 $('so-nitro').addEventListener('change',function(){try{localStorage.setItem('mudae-sorter-nitro',$('so-nitro').checked?'1':'0')}catch(e){}renderSort()});
 restoreSort();
+loadCats();buildCatSelect();
 renderSort();
 if(Object.keys(ITEMS).length)fetchImages();
 })();
