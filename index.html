@@ -745,7 +745,7 @@ function parseSortLine(raw){
     name=base(s.slice(0,dot)).replace(/\s+[+-]?\d[\d,.]*%\s*$/,'').trim();
     tail=s.slice(dot);
   }else{
-    var mk=/\s*(?:\(\s*\$\w+(?:\s*,\s*\$\w+)*\s*\)|[+-]?\d[\d,.]*%|\(\d[\d,]*\)|\d[\d,]*\s*ka\b|\d[\d,]*\s*sp\b)/i.exec(s);
+    var mk=/\s*(?:\(\s*\$\w+(?:\s*,\s*\$\w+)*\s*\)|[+-]?\d[\d,.]*%|\d[\d,]*\s*ka\b|\d[\d,]*\s*sp\b)/i.exec(s);
     if(mk){name=base(s.slice(0,mk.index)).trim();tail=s.slice(mk.index)}
     else name=parseLinkLine(s).name;
   }
