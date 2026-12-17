@@ -237,10 +237,6 @@ body{overflow-x:clip}
 </div>
 <p class="status" id="lk-status" role="status"></p>
 <ul class="links" id="lk-out"></ul>
-<div class="row">
-<button id="lk-copy" type="button" disabled>Copy all links</button>
-<span class="status" id="lk-copied" role="status"></span>
-</div>
 </section>
 <section id="tab-upg" role="tabpanel" aria-labelledby="t-upg" hidden>
 <p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down.</p>
@@ -287,6 +283,12 @@ body{overflow-x:clip}
 <section id="tab-sort" role="tabpanel" aria-labelledby="t-sort" hidden>
 <p class="sub">Paste your characters with their stats. They start in Unsorted. Drag them into Sorted and put them in order, then copy the command.</p>
 <div class="row"><button id="so-listcmd" type="button" class="ghost">Copy List Command</button><span class="status" id="so-listmsg" role="status"></span></div>
+<div class="row" role="group" aria-label="List command options">
+<label class="chk"><input type="checkbox" class="lc-opt" data-add="k"> Kakera</label>
+<label class="chk"><input type="checkbox" class="lc-opt" data-add="y+"> Keys</label>
+<label class="chk"><input type="checkbox" class="lc-opt" data-add="z+"> Spheres</label>
+<label class="chk"><input type="checkbox" class="lc-opt" data-add="m"> Original names/images</label>
+</div>
 <label for="so-in">Character list</label>
 <textarea id="so-in" placeholder="Nazuna Nanakusa   +250% ·   (93) · 8,366 ka · 30,000 sp - https://mudae.net/uploads/..."></textarea>
 <div class="row">
@@ -540,9 +542,9 @@ try{var raw=localStorage.getItem(LS);if(raw)adopt(JSON.parse(raw))}catch(e){}
 render();
 
 /* ---------- Mudae links ---------- */
-var lkIn=$('lk-in'),lkOut=$('lk-out'),lkStatus=$('lk-status'),lkCopy=$('lk-copy'),lkCopied=$('lk-copied'),lkUrls=[];
+var lkIn=$('lk-in'),lkOut=$('lk-out'),lkStatus=$('lk-status'),lkUrls=[];
 function urlFor(name){return 'https://mudae.net/character/'+encodeURIComponent(name.replace(/\(/g,'{').replace(/\)/g,'}'))}
-function lkReset(){lkOut.textContent='';lkUrls=[];lkCopy.disabled=true;lkStatus.textContent='';lkCopied.textContent=''}
+function lkReset(){lkOut.textContent='';lkUrls=[];lkStatus.textContent=''}
 function copyText(t,done){
   function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
@@ -555,7 +557,6 @@ function removeRow(li){
   var i=lkUrls.indexOf(li.dataset.url);
   if(i>-1)lkUrls.splice(i,1);
   li.remove();
-  if(!lkUrls.length)lkCopy.disabled=true;
 }
 function openRow(li){
   if(li.classList.contains('open')){li.querySelector('input,.lk-ctl button').focus();return}
@@ -610,18 +611,11 @@ function makeLinks(){
     li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl'))openRow(li)});
     lkOut.appendChild(li);lkUrls.push(u);
   });
-  lkCopy.disabled=false;
   lkStatus.textContent=names.length+(names.length===1?' link':' links')+' ready. Each opens in the same tab. Click a character to build its $c command.';
 }
 $('lk-go').addEventListener('click',makeLinks);
 $('lk-clr').addEventListener('click',function(){lkIn.value='';lkReset();lkIn.focus()});
 lkIn.addEventListener('input',lkReset);
-lkCopy.addEventListener('click',function(){
-  var t=lkUrls.join('\n');
-  function done(){lkCopied.textContent='Copied'}
-  function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
-});
 
 /* ---------- Character Upgrades ---------- */
 var upIn=$('up-in'),upOut=$('up-out'),upStatus=$('up-status'),upBtns=document.querySelectorAll('.perk'),upSel={},upMax=false;
@@ -1088,10 +1082,28 @@ soCopy.addEventListener('click',function(){
   copyText(t,function(){soCopied.textContent=PARTS.length>1?'Copied part 1 of '+PARTS.length+'.':'Copied.'});
 });
 
-$('so-listcmd').addEventListener('click',function(){copyText('$mmy+kz+mi-s',function(){$('so-listmsg').textContent='Copied $mmy+kz+mi-s'})});
+var LCKEY='mudae-sorter-listcmd';
+function listCmd(){
+  var c='$mmsi-';
+  document.querySelectorAll('.lc-opt').forEach(function(b){if(b.checked)c+=b.dataset.add});
+  return c;
+}
+function showListCmd(){$('so-listmsg').textContent=listCmd()}
+try{
+  var lo=JSON.parse(localStorage.getItem(LCKEY)||'[]');
+  document.querySelectorAll('.lc-opt').forEach(function(b){if(lo.indexOf(b.dataset.add)>-1)b.checked=true});
+}catch(e){}
+document.querySelectorAll('.lc-opt').forEach(function(b){
+  b.addEventListener('change',function(){
+    try{localStorage.setItem(LCKEY,JSON.stringify(Array.prototype.filter.call(document.querySelectorAll('.lc-opt'),function(x){return x.checked}).map(function(x){return x.dataset.add})))}catch(e){}
+    showListCmd();
+  });
+});
+showListCmd();
+$('so-listcmd').addEventListener('click',function(){var c=listCmd();copyText(c,function(){$('so-listmsg').textContent='Copied '+c})});
 
 /* ---------- right-click menu, edit, front/back, delete ---------- */
-var menuEl=null,menuFrom=null;
+var menuEl=null,menuFrom=null,menuOpenedAt=0;
 function closeMenu(refocus){
   if(menuEl){menuEl.remove();menuEl=null}
   if(refocus&&menuFrom){var c=document.querySelector('.card[data-id="'+menuFrom+'"]');if(c)c.focus()}
@@ -1115,7 +1127,7 @@ function deleteItems(ids){
   soStatus.textContent='Deleted '+ids.length+(ids.length===1?' character.':' characters.');
 }
 function openMenu(x,y,zn,cardId){
-  closeMenu();
+  closeMenu();menuOpenedAt=Date.now();
   if(!selHas(cardId)||SEL.zone!==zn){SEL={ids:[cardId],zone:zn,anchor:cardId};syncSel()}
   var ids=SEL.ids.slice(),many=ids.length>1;
   menuFrom=cardId;
@@ -1130,6 +1142,15 @@ function openMenu(x,y,zn,cardId){
   item(many?'Edit (select one card)':'Edit\u2026',function(id){openEdit(id)},'',many);
   item(many?'Move '+ids.length+' to front':'Move to front',function(){focusId=cardId;reorderEdge(zn,ids,true)});
   item(many?'Move '+ids.length+' to back':'Move to back',function(){focusId=cardId;reorderEdge(zn,ids,false)});
+  item(many?'Open '+Math.min(ids.length,10)+' Mudae pages in new tabs':'Go to Mudae page',function(id){
+    if(!many){var it=ITEMS[id];if(it)window.open(urlFor(it.name),'mudae-view');return}
+    var arr=arrOf(zn),list=ids.slice().sort(function(a,b){return arr.indexOf(a)-arr.indexOf(b)}),max=10,blocked=0,opened=0;
+    list.slice(0,max).forEach(function(x){
+      var w=window.open(urlFor(ITEMS[x].name),'_blank');
+      if(w)opened++;else blocked++;
+    });
+    soStatus.textContent=blocked?'Your browser blocked '+blocked+' of the tabs. Allow pop-ups for this site, then try again.':'Opened '+opened+' Mudae pages'+(list.length>max?' (the first '+max+' of '+list.length+')':'')+'.';
+  });
   m.appendChild(document.createElement('hr'));
   item(many?'Delete '+ids.length+' characters':'Delete',function(){deleteItems(ids)},'danger');
   document.body.appendChild(m);menuEl=m;
@@ -1149,7 +1170,7 @@ function openMenu(x,y,zn,cardId){
   });
 });
 document.addEventListener('mousedown',function(e){if(menuEl&&!menuEl.contains(e.target))closeMenu(false)});
-window.addEventListener('scroll',function(){closeMenu(false)},true);
+window.addEventListener('scroll',function(){if(menuEl&&Date.now()-menuOpenedAt>300)closeMenu(false)},true);
 window.addEventListener('resize',function(){closeMenu(false)});
 document.addEventListener('keydown',function(e){
   if(!menuEl)return;
