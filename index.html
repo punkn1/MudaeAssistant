@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mudae Assistant</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--text:#1b1f27;--muted:#667085;--line:#dde1e8;--accent:#2f5bea;--accent-text:#fff;--ghost:#e9ecf2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161b;--surface:#1c1f26;--text:#e8eaf0;--muted:#9aa2b1;--line:#2c303a;--accent:#7b9bff;--accent-text:#10131a;--ghost:#2a2e38;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161b;--surface:#1c1f26;--text:#e8eaf0;--muted:#9aa2b1;--line:#2c303a;--accent:#7b9bff;--accent-text:#10131a;--ghost:#2a2e38;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+label{display:block;font-weight:600;margin:0 0 6px}
+textarea{width:100%;min-height:200px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.9rem;resize:vertical}
+#out{min-height:120px}
+#pre{width:9rem;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;margin:0}
+.prerow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.chip{padding:8px 12px;background:var(--ghost);color:var(--text);font-weight:500}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
+#pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;gap:8px;margin:10px 0 22px;align-items:center;flex-wrap:wrap}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-text);font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:var(--ghost);color:var(--text)}
+button:disabled{opacity:.5;cursor:not-allowed}
+textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{color:var(--muted);font-size:.9rem}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px}
+.tab{background:none;color:var(--muted);border-radius:8px 8px 0 0;padding:10px 14px;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.two{grid-template-columns:1fr}}
+.two textarea{min-height:180px}
+.two .addbox{min-height:90px}
+.two .row{margin:8px 0 10px}
+.two .row button{padding:7px 10px;font-size:.9rem}
+.wh{font-size:1rem;margin:0 0 6px}
+.msearch{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.9rem;margin:0 0 6px}
+.msearch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mlist{list-style:none;margin:0 0 10px;padding:0;max-height:240px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.mlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.mlist li:last-child{border-bottom:0}
+.mlist li.empty{color:var(--muted);font-size:.9rem}
+.mlist li span{word-break:break-word}
+.mlist .x{padding:3px 8px;background:var(--ghost);color:var(--text);font-weight:500;font-size:.85rem;flex:none}
+.prerow.top{margin-top:12px}
+.prerow label{margin:0}
+#slots{width:7rem;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+#slots:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+p.status{margin:0 0 16px}
+#wcmd{min-height:90px}
+.links{list-style:none;margin:0 0 4px;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.links:empty{display:none}
+.links li{padding:10px 14px;border-bottom:1px solid var(--line)}
+.links li:last-child{border-bottom:0}
+.links a{color:var(--accent);word-break:break-word}
+.links li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer}
+.links li.open{background:var(--bg)}
+.lk-ctl{display:inline-flex;gap:8px;align-items:center}
+.lk-num{width:5rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.lk-num:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lk-ctl button{padding:6px 10px}
+.lk-meta{color:var(--muted);font-size:.9rem}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:12px;margin:-12px 0 20px}
+.top .tabs{margin-bottom:0;flex-wrap:wrap}
+.tab{white-space:nowrap}
+.perks{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.perk{padding:8px 14px;min-width:3rem;background:var(--ghost);color:var(--text);font-weight:500}
+.perk[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
+#up-out{min-height:90px}
+.pn-h{margin-top:28px}
+.pn-note{color:var(--muted);font-size:.9rem;margin:0 0 8px}
+.perknotes{margin:0;padding:0 0 0 1.4rem;color:var(--muted);font-size:.9rem}
+.perknotes li{margin:0 0 6px;padding-left:4px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-weight:500;margin:0}
+.zone{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;min-height:176px;padding:10px;background:var(--surface);border:1px dashed var(--line);border-radius:10px;margin:0 0 16px}
+.zone.over{border-color:var(--accent);background:var(--bg)}
+.zone:empty::before{content:attr(data-empty);color:var(--muted);font-size:.9rem}
+.card{position:relative;width:120px;height:160px;flex:none;border-radius:10px;overflow:hidden;background:var(--ghost);cursor:grab;user-select:none;-webkit-user-select:none}
+.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.card.dragging{opacity:.4}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.card .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.2rem;font-weight:700;color:var(--muted)}
+.card .nm{position:absolute;left:0;right:0;top:0;padding:6px 6px 16px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));color:#fff;font-size:.75rem;line-height:1.2;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.card .st{position:absolute;left:6px;bottom:6px;display:flex;flex-direction:column;gap:2px;align-items:flex-start;font-size:.7rem;line-height:1.3;color:#fff}
+.card .st span{background:rgba(0,0,0,.7);padding:1px 6px;border-radius:6px}
+.dropmark{width:4px;height:160px;flex:none;background:var(--accent);border-radius:2px}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+<h1>Mudae Assistant</h1>
+<div class="tabs" role="tablist" aria-label="Tools">
+<button type="button" class="tab" role="tab" id="t-fmt" aria-selected="true" aria-controls="tab-fmt">List formatter</button>
+<button type="button" class="tab" role="tab" id="t-wish" aria-selected="false" aria-controls="tab-wish">Wishlist check</button>
+<button type="button" class="tab" role="tab" id="t-links" aria-selected="false" aria-controls="tab-links">Mudae links</button>
+<button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Character Upgrades</button>
+<button type="button" class="tab" role="tab" id="t-sort" aria-selected="false" aria-controls="tab-sort">Sorter</button>
+</div>
+</header>
+
+<section id="tab-fmt" role="tabpanel" aria-labelledby="t-fmt">
+<p class="sub">Paste a list, then format it. Each line becomes the name followed by $, all on one line.</p>
+
+<label for="pre">Text to add before the list</label>
+<div class="prerow">
+<input id="pre" type="text" maxlength="20" autocomplete="off" placeholder="e.g. abc">
+<button type="button" class="chip" data-v="wish" aria-pressed="false">wish</button>
+<button type="button" class="chip" data-v="adc" aria-pressed="false">adc</button>
+<button type="button" class="chip" data-v="ly" aria-pressed="false">ly</button>
+</div>
+
+<label for="in">Paste your list</label>
+<textarea id="in" placeholder="60 - Sayuri ~ Series title    $wg  DISABLED"></textarea>
+<div class="row">
+<button id="fmt" type="button">Format list</button>
+<button id="clr" type="button" class="ghost">Clear</button>
+</div>
+
+<label for="out">Formatted list</label>
+<textarea id="out" readonly placeholder="Your formatted list appears here"></textarea>
+<div class="row">
+<button id="copy" type="button" disabled>Copy formatted list</button>
+<span class="status" id="status" role="status"></span>
+</div>
+</section>
+
+<section id="tab-wish" role="tabpanel" aria-labelledby="t-wish" hidden>
+<p class="sub">Keep your wishlist and likelist here. Paste names to add them, remove any with the buttons, then build a wish command for your free slots.</p>
+<div class="two">
+<div>
+<h2 class="wh">Wishlist <span id="wl-count"></span></h2>
+<input class="msearch" id="wl-search" type="search" autocomplete="off" placeholder="Search wishlist" aria-label="Search wishlist">
+<ul class="mlist" id="wl-list"></ul>
+<label for="wl-in">Paste names for the wishlist</label>
+<textarea id="wl-in" class="addbox"></textarea>
+<div class="row">
+<button id="wl-add" type="button">Add</button>
+<button id="wl-rep" type="button" class="ghost">Replace list</button>
+<button id="wl-clr" type="button" class="ghost">Clear list</button>
+</div>
+</div>
+<div>
+<h2 class="wh">Likelist <span id="ll-count"></span></h2>
+<input class="msearch" id="ll-search" type="search" autocomplete="off" placeholder="Search likelist" aria-label="Search likelist">
+<ul class="mlist" id="ll-list"></ul>
+<label for="ll-in">Paste names for the likelist</label>
+<textarea id="ll-in" class="addbox"></textarea>
+<div class="row">
+<button id="ll-add" type="button">Add</button>
+<button id="ll-rep" type="button" class="ghost">Replace list</button>
+<button id="ll-clr" type="button" class="ghost">Clear list</button>
+<button id="ll-prune" type="button" class="ghost">Remove names on wishlist</button>
+</div>
+</div>
+</div>
+<p class="status" id="wnote" role="status"></p>
+<div class="prerow top">
+<label for="slots">Max wishlist slots</label>
+<input id="slots" type="number" min="0" inputmode="numeric" placeholder="e.g. 25">
+<button id="wfind" type="button">Build wish command</button>
+</div>
+<p class="status" id="wstatus" role="status"></p>
+
+<label for="wcmd">Wish command</label>
+<textarea id="wcmd" readonly placeholder="Your wish command appears here"></textarea>
+<div class="row">
+<button id="wcopy" type="button" disabled>Copy wish command</button>
+<span class="status" id="wcopied" role="status"></span>
+</div>
+</section>
+
+<section id="tab-links" role="tabpanel" aria-labelledby="t-links" hidden>
+<p class="sub">Paste a list of characters. Each one becomes a link to its page on mudae.net.</p>
+<label for="lk-in">Character list</label>
+<textarea id="lk-in" placeholder="60 - Shizuka (QB) ~ Series title"></textarea>
+<div class="row">
+<button id="lk-go" type="button">Make links</button>
+<button id="lk-clr" type="button" class="ghost">Clear</button>
+</div>
+<p class="status" id="lk-status" role="status"></p>
+<ul class="links" id="lk-out"></ul>
+<div class="row">
+<button id="lk-copy" type="button" disabled>Copy all links</button>
+<span class="status" id="lk-copied" role="status"></span>
+</div>
+</section>
+<section id="tab-upg" role="tabpanel" aria-labelledby="t-upg" hidden>
+<p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down.</p>
+<label for="up-in">Character list</label>
+<textarea id="up-in" placeholder="60 - Shizuka (QB) ~ Series title"></textarea>
+<label id="up-lbl" style="margin-top:16px">Perks</label>
+<div class="perks" role="group" aria-labelledby="up-lbl">
+<button type="button" class="perk" data-p="1" aria-pressed="false">1</button>
+<button type="button" class="perk" data-p="2" aria-pressed="false">2</button>
+<button type="button" class="perk" data-p="3" aria-pressed="false">3</button>
+<button type="button" class="perk" data-p="4" aria-pressed="false">4</button>
+<button type="button" class="perk" data-p="5" aria-pressed="false">5</button>
+<button type="button" class="perk" data-p="6" aria-pressed="false">6</button>
+<button type="button" class="perk" data-p="7" aria-pressed="false">7</button>
+<button type="button" class="perk" data-p="8" aria-pressed="false">8</button>
+<button type="button" class="perk" data-p="9" aria-pressed="false">9</button>
+<button type="button" class="perk" data-p="10" aria-pressed="false">10</button>
+<button type="button" class="perk" data-p="max" aria-pressed="false">MAX</button>
+</div>
+<div class="row">
+<button id="up-go" type="button">Build Upgrade Command</button>
+<button id="up-clr" type="button" class="ghost">Clear</button>
+<span class="status" id="up-status" role="status"></span>
+</div>
+<label for="up-out">Command</label>
+<textarea id="up-out" readonly placeholder="The upgrade command appears here and is copied"></textarea>
+
+<h2 class="wh pn-h">What each perk does</h2>
+<p class="pn-note">Perks 1 to 5 have 6 levels. Perks 6 to 10 have one level.</p>
+<ol class="perknotes">
+<li>Characters next to this one in your $wishlist spawn more often.</li>
+<li>Higher base kakera value.</li>
+<li>Chance of an extra kakera button under this character.</li>
+<li>Chance of an extra key for this character.</li>
+<li>More spheres for each kakera button you click when you roll this character, except purple.</li>
+<li>2% chance a random wishlist character appears after you roll this one. If you already claimed this character, you get 3 Omega keys.</li>
+<li>Kakera buttons can turn into chaos kakera when you roll this character (1% each, except red, light, dark and rainbow).</li>
+<li>First roll of the day spawns 4 kakera buttons (no purple) at half power cost, only you can click them, for the first 40 clicks. After that, perk 5 spheres are doubled on them.</li>
+<li>First roll of the day adds a sphere button. Each click has a 1 in 7 chance of 1 $oq, up to 10 spheres a day.</li>
+<li>The first $oh of the day gives +8 spheres and a 0.5% chance of 1 $oq.</li>
+</ol>
+</section>
+
+<section id="tab-sort" role="tabpanel" aria-labelledby="t-sort" hidden>
+<p class="sub">Paste your characters with their stats. They start in Unsorted. Drag them into Sorted and put them in order, then copy the command.</p>
+<label for="so-in">Character list</label>
+<textarea id="so-in" placeholder="Nazuna Nanakusa   +250% ·   (93) · 8,366 ka · 30,000 sp - https://mudae.net/uploads/..."></textarea>
+<div class="row">
+<button id="so-load" type="button">Load list</button>
+<button id="so-clr" type="button" class="ghost">Clear all</button>
+<span class="status" id="so-status" role="status"></span>
+</div>
+<div class="row">
+<label class="chk"><input type="checkbox" id="so-cache" checked> Save images on this computer</label>
+<button id="so-files" type="button" class="ghost">Add images from folder</button>
+<button id="so-wipe" type="button" class="ghost">Clear image cache</button>
+<input id="so-file" type="file" accept="image/*" multiple hidden>
+</div>
+<p class="status" id="so-cstatus" role="status"></p>
+
+<h2 class="wh">Unsorted <span id="so-ucount"></span></h2>
+<div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
+<h2 class="wh">Sorted <span id="so-scount"></span></h2>
+<div class="zone" id="so-sorted" data-zone="sorted" data-empty="Drag characters here, in the order you want" role="group" aria-label="Sorted characters"></div>
+<p class="status">Drag a card to move it or change its position. You can also double-click a card, or select it and press Enter, to move it to the other area. In Sorted, the left and right arrow keys reorder the selected card.</p>
+
+<div class="row">
+<button id="so-copy" type="button" disabled>Copy sort command</button>
+<span class="status" id="so-copied" role="status"></span>
+</div>
+<label for="so-out">Sort command</label>
+<textarea id="so-out" readonly placeholder="The sort command appears here once characters are in Sorted"></textarea>
+</section>
+</main>
+<script>
+var inp=document.getElementById("in"),out=document.getElementById("out"),fmt=document.getElementById("fmt"),clr=document.getElementById("clr"),copyBtn=document.getElementById("copy"),status=document.getElementById("status");
+
+function resetOutput(){out.value="";copyBtn.disabled=true;status.textContent=""}
+
+function cleanLine(raw){
+  var s=raw.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu,"").trim();
+  if(!s)return "";
+  s=s.replace(/^\d+\s*[-–]\s*/,"");      // remove leading number and dash
+  var i=s.indexOf("~");
+  if(i>-1)s=s.slice(0,i);                  // remove everything after ~
+  else s=s.replace(/\s+\$\w+.*$/,"");      // no ~: drop trailing $tag and after
+  s=s.replace(/\s+/g," ").trim();
+  return s?s+" $":"";
+}
+
+function format(){
+  var lines=inp.value.split(/\r?\n/).map(cleanLine).filter(Boolean);
+  var p=document.getElementById("pre").value.trim();
+  out.value=lines.length?(p?"$"+p.replace(/^\$+/,"")+" ":"")+lines.join(" ").replace(/\s*\$$/,""):"";
+  copyBtn.disabled=!lines.length;
+  status.textContent=lines.length?lines.length+" names formatted":"Nothing to format. Paste a list first.";
+}
+
+function fallbackCopy(t){out.removeAttribute("readonly");out.select();try{document.execCommand("copy")}catch(e){}out.setAttribute("readonly","")}
+
+fmt.addEventListener("click",format);
+clr.addEventListener("click",function(){inp.value="";resetOutput();inp.focus()});
+inp.addEventListener("input",resetOutput);
+var preEl=document.getElementById("pre"),chips=document.querySelectorAll(".chip");
+function syncChips(){var v=preEl.value.trim();chips.forEach(function(c){c.setAttribute("aria-pressed",c.dataset.v===v?"true":"false")})}
+preEl.addEventListener("input",function(){resetOutput();syncChips()});
+chips.forEach(function(c){c.addEventListener("click",function(){preEl.value=(preEl.value.trim()===c.dataset.v)?"":c.dataset.v;resetOutput();syncChips()})});
+copyBtn.addEventListener("click",function(){
+  var t=out.value;
+  function done(){status.textContent="Copied"}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){fallbackCopy(t);done()})}
+  else{fallbackCopy(t);done()}
+});
+(function(){
+var $=function(id){return document.getElementById(id)};
+var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort']];
+function show(id){tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on})}
+tabs.forEach(function(t){
+  $(t[0]).addEventListener('click',function(){show(t[0])});
+  $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);$(o).focus()}});
+});
+show('t-fmt');
+
+var EMOJI=/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu;
+function base(raw){
+  var s=raw.replace(EMOJI,'').replace(/[*`]/g,'').trim();
+  s=s.replace(/^[•▪◦>\s]+/,'').replace(/^-\s+/,'');
+  s=s.replace(/^\d+\s*[-–.):]\s*/,'');
+  return s.replace(/\s+/g,' ').trim();
+}
+function nameOnly(raw){
+  var s=base(raw),i=s.indexOf('~');
+  s=i>-1?s.slice(0,i):s.replace(/\s+\$\w+.*$/,'');
+  return s.trim();
+}
+function norm(s){return s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()}
+function cands(line){
+  var out=[norm(line),norm(nameOnly(line))];
+  line.split(/\s+[-–—·|]\s+|\s*~\s*/).forEach(function(p){p=norm(p);if(p)out.push(p)});
+  return out;
+}
+
+/* ---------- Wishlist manager ---------- */
+var wlIn=$('wl-in'),llIn=$('ll-in'),slots=$('slots'),cmdBox=$('wcmd'),wstatus=$('wstatus'),wcopy=$('wcopy'),wcopied=$('wcopied');
+var S={wl:[],ll:[],slots:''},lastPick=[];
+var LS='mudae-assistant-lists';
+
+function wreset(){$('wnote').textContent='';cmdBox.value='';wcopy.disabled=true;wstatus.textContent='';wcopied.textContent='';lastPick=[]}
+
+function snapshot(){return {wl:S.wl.slice(),ll:S.ll.slice(),slots:S.slots}}
+function persist(){try{localStorage.setItem(LS,JSON.stringify(snapshot()))}catch(e){}}
+function strings(a){return Array.isArray(a)?a.filter(function(x){return typeof x==='string'&&x}):[]}
+function adopt(d){
+  if(!d)return;
+  S.wl=strings(d.wl);S.ll=strings(d.ll);
+  S.slots=(typeof d.slots==='string'||typeof d.slots==='number')?String(d.slots):'';
+  slots.value=S.slots;
+  return prune();
+}
+function onWl(){var have={};S.wl.forEach(function(l){cands(l).forEach(function(c){have[c]=1})});return function(n){return cands(n).some(function(c){return have[c]})}}
+function prune(){var hit=onWl(),before=S.ll.length;S.ll=S.ll.filter(function(n){return !hit(n)});return before-S.ll.length}
+
+function renderList(ul,countEl,key){
+  ul.textContent='';
+  var arr=S[key],q=norm($(key+'-search').value),rows=[];
+  arr.forEach(function(name,i){if(!q||norm(name).indexOf(q)>-1)rows.push([name,i])});
+  countEl.textContent='('+(q?rows.length+' of '+arr.length:arr.length)+')';
+  if(!rows.length){var e=document.createElement('li');e.className='empty';e.textContent=arr.length?'No names match your search':'Nothing saved yet';ul.appendChild(e);return}
+  rows.forEach(function(row){var name=row[0],i=row[1];
+    var li=document.createElement('li'),t=document.createElement('span'),b=document.createElement('button');
+    t.textContent=name;
+    b.type='button';b.className='x';b.textContent='Remove';b.setAttribute('aria-label','Remove '+name);
+    b.addEventListener('click',function(){S[key].splice(i,1);persist();render();wreset()});
+    li.appendChild(t);li.appendChild(b);ul.appendChild(li);
+  });
+}
+function render(){renderList($('wl-list'),$('wl-count'),'wl');renderList($('ll-list'),$('ll-count'),'ll')}
+$('wl-search').addEventListener('input',render);
+$('ll-search').addEventListener('input',render);
+
+function addItems(key,text,replace){
+  var conv=key==='wl'?base:function(r){return parseLinkLine(r).name};
+  var items=text.split(/\r?\n/).map(conv).filter(Boolean);
+  if(replace)S[key]=[];
+  var have={};S[key].forEach(function(n){have[norm(n)]=1});
+  var added=0,skipped=[];
+  items.forEach(function(n){var k=norm(n);if(!have[k]){have[k]=1;S[key].push(n);added++}else skipped.push(n)});
+  return {added:added,skipped:skipped};
+}
+function note(key,r,replace){
+  var m=(replace?'Replaced. ':'')+(key==='wl'?'Wishlist':'Likelist')+': added '+r.added;
+  if(r.skipped.length)m+=', skipped '+r.skipped.length+' already on the list ('+r.skipped.slice(0,8).join(', ')+(r.skipped.length>8?', and more':'')+')';
+  if(r.pruned)m+=key==='wl'?', removed '+r.pruned+' from the likelist':', left out '+r.pruned+' already on the wishlist';
+  $('wnote').textContent=m+'.';
+}
+function wire(key,inEl,addBtn,repBtn,clrBtn){
+  addBtn.addEventListener('click',function(){
+    if(!inEl.value.trim())return;
+    var r=addItems(key,inEl.value,false);r.pruned=prune();if(key==='ll')r.added-=r.pruned;inEl.value='';if(r.added||r.pruned)persist();render();wreset();note(key,r,false);
+  });
+  repBtn.addEventListener('click',function(){
+    if(!inEl.value.trim())return;
+    var r=addItems(key,inEl.value,true);r.pruned=prune();if(key==='ll')r.added-=r.pruned;inEl.value='';persist();render();wreset();note(key,r,true);
+  });
+  clrBtn.addEventListener('click',function(){
+    if(clrBtn.dataset.armed==='1'){clrBtn.dataset.armed='';clrBtn.textContent='Clear list';S[key]=[];persist();render();wreset();return}
+    clrBtn.dataset.armed='1';clrBtn.textContent='Click again to clear';
+    setTimeout(function(){clrBtn.dataset.armed='';clrBtn.textContent='Clear list'},3000);
+  });
+}
+wire('wl',wlIn,$('wl-add'),$('wl-rep'),$('wl-clr'));
+wire('ll',llIn,$('ll-add'),$('ll-rep'),$('ll-clr'));
+$('ll-prune').addEventListener('click',function(){
+  var have={},removed=[];
+  S.wl.forEach(function(l){cands(l).forEach(function(c){have[c]=1})});
+  S.ll=S.ll.filter(function(n){var on=cands(n).some(function(c){return have[c]});if(on)removed.push(n);return !on});
+  if(removed.length){persist();render();wreset()}
+  $('wnote').textContent=removed.length?'Removed '+removed.length+' from the likelist because they are already on your wishlist ('+removed.slice(0,8).join(', ')+(removed.length>8?', and more':'')+').':'No likelist names are on your wishlist.';
+});
+
+var slotTimer=null;
+slots.addEventListener('input',function(){
+  S.slots=slots.value;wreset();
+  clearTimeout(slotTimer);slotTimer=setTimeout(persist,600);
+});
+
+function find(){
+  if(!S.ll.length){wreset();wstatus.textContent='Your likelist is empty. Paste names into the likelist first.';return}
+  var have={};
+  S.wl.forEach(function(l){cands(l).forEach(function(c){have[c]=1})});
+  var missing=S.ll.filter(function(n){return !cands(n).some(function(c){return have[c]})});
+  var v=parseInt(slots.value,10),max=isNaN(v)?null:Math.max(0,v);
+  var free=max===null?missing.length:Math.max(0,max-S.wl.length);
+  var pick=missing.slice(0,free);
+  var cmd=pick.length?'$wish '+pick.join('$'):'';
+  lastPick=pick;
+  cmdBox.value=cmd;
+  wcopy.disabled=!cmd;
+  wcopied.textContent='';
+  var msg=[S.wl.length+' on wishlist'+(max===null?'':' ('+free+' of '+max+' slots free)')];
+  msg.push(missing.length+' of '+S.ll.length+' likelist characters not on wishlist');
+  if(max!==null&&free===0)msg.push('Wishlist is full');
+  else if(pick.length<missing.length)msg.push('command has the first '+pick.length+', '+(missing.length-pick.length)+' left over');
+  if(cmd.length>2000)msg.push('command is over 2000 characters, too long for one Discord message');
+  wstatus.textContent=msg.join('. ')+'.';
+}
+$('wfind').addEventListener('click',find);
+
+function wfallback(){cmdBox.removeAttribute('readonly');cmdBox.select();try{document.execCommand('copy')}catch(e){}cmdBox.setAttribute('readonly','')}
+wcopy.addEventListener('click',function(){
+  var t=cmdBox.value,picks=lastPick.slice();
+  function done(){
+    var have={};S.wl.forEach(function(n){have[norm(n)]=1});
+    picks.forEach(function(n){var k=norm(n);if(!have[k]){have[k]=1;S.wl.push(n)}});
+    var drop={};picks.forEach(function(n){drop[norm(n)]=1});
+    S.ll=S.ll.filter(function(n){return !drop[norm(n)]});
+    persist();render();
+    wcopied.textContent='Copied. Those characters moved from your likelist to your wishlist.';
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(function(){wfallback();done()})}
+  else{wfallback();done()}
+});
+
+/* load saved lists from this browser */
+try{var raw=localStorage.getItem(LS);if(raw)adopt(JSON.parse(raw))}catch(e){}
+render();
+
+/* ---------- Mudae links ---------- */
+var lkIn=$('lk-in'),lkOut=$('lk-out'),lkStatus=$('lk-status'),lkCopy=$('lk-copy'),lkCopied=$('lk-copied'),lkUrls=[];
+function urlFor(name){return 'https://mudae.net/character/'+encodeURIComponent(name.replace(/\(/g,'{').replace(/\)/g,'}'))}
+function lkReset(){lkOut.textContent='';lkUrls=[];lkCopy.disabled=true;lkStatus.textContent='';lkCopied.textContent=''}
+function copyText(t,done){
+  function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
+}
+function closeRows(){
+  lkOut.querySelectorAll('.lk-ctl').forEach(function(c){c.remove()});
+  lkOut.querySelectorAll('li.open').forEach(function(l){l.classList.remove('open')});
+}
+function removeRow(li){
+  var i=lkUrls.indexOf(li.dataset.url);
+  if(i>-1)lkUrls.splice(i,1);
+  li.remove();
+  if(!lkUrls.length)lkCopy.disabled=true;
+}
+function openRow(li){
+  if(li.classList.contains('open')){li.querySelector('input,.lk-ctl button').focus();return}
+  closeRows();
+  var ctl=document.createElement('span');ctl.className='lk-ctl';
+  var inp=document.createElement('input');inp.type='number';inp.min='0';inp.inputMode='numeric';inp.className='lk-num';inp.setAttribute('aria-label','Number for '+li.dataset.name);
+  var btn=document.createElement('button');btn.type='button';var single=li.dataset.imgs==='1';btn.textContent=single?'Remove':'Copy and Remove';
+  var lb=document.createElement('button');lb.type='button';lb.className='ghost';lb.textContent='Add to Likelist';
+  if(!single)ctl.appendChild(inp);ctl.appendChild(btn);ctl.appendChild(lb);li.appendChild(ctl);li.classList.add('open');
+  (single?btn:inp).focus();
+  function go(){
+    if(single){var nm=li.dataset.name;removeRow(li);lkStatus.textContent='Removed '+nm+'. '+(lkUrls.length?lkUrls.length+' left.':'All characters done.');return}
+    var v=inp.value.trim();
+    var text='$c '+li.dataset.name+' $'+v;
+    copyText(text,function(){
+      removeRow(li);
+      lkStatus.textContent='Copied: '+text+'. '+(lkUrls.length?lkUrls.length+' left.':'All characters done.');
+    });
+  }
+  btn.addEventListener('click',go);
+  lb.addEventListener('click',function(){
+    var nm=li.dataset.name,k=norm(nm),msg;
+    if(onWl()(nm))msg=nm+' is already on your wishlist, so it was not added to the likelist.';
+    else if(S.ll.some(function(n){return norm(n)===k}))msg=nm+' is already on your likelist.';
+    else{S.ll.push(nm);persist();render();wreset();msg='Added '+nm+' to your likelist.'}
+    removeRow(li);
+    lkStatus.textContent=msg+' '+(lkUrls.length?lkUrls.length+' left.':'All characters done.');
+  });
+  inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go()}});
+}
+function plural(n,one,many){return n+' '+(n===1?one:many)}
+function parseLinkLine(raw){
+  var s=base(raw),i=s.indexOf('=>'),left=i>-1?s.slice(0,i):s,right=i>-1?s.slice(i+2):'';
+  var al=right.match(/(\d+)\s*al(?:ias(?:es)?)?\b/i),img=right.match(/(\d+)\s*(?:img|images?)\b/i),gif=right.match(/(\d+)\s*gifs?\b/i),parts=[];
+  if(al)parts.push(plural(parseInt(al[1],10),'alias','aliases'));
+  var total=null;
+  if(img||gif){total=(img?parseInt(img[1],10):0)+(gif?parseInt(gif[1],10):0);parts.push(plural(total,'image','images'))}
+  return {name:nameOnly(left),info:parts.join(', '),imgs:total};
+}
+function makeLinks(){
+  lkReset();
+  var seen={},names=[],meta={},imgs={};
+  lkIn.value.split(/\r?\n/).forEach(function(line){var p=parseLinkLine(line);if(!p.name)return;var k=norm(p.name);if(!seen[k]){seen[k]=1;names.push(p.name);meta[p.name]=p.info;imgs[p.name]=p.imgs}});
+  if(!names.length){lkStatus.textContent='Paste a character list first.';return}
+  names.forEach(function(n){
+    var u=urlFor(n),li=document.createElement('li'),a=document.createElement('a');
+    a.href=u;a.target='mudae-view';a.textContent=n;
+    li.appendChild(a);
+    if(meta[n]){var m=document.createElement('span');m.className='lk-meta';m.textContent=meta[n];li.appendChild(m)}
+    li.dataset.url=u;li.dataset.name=n;li.dataset.imgs=(imgs[n]===null||imgs[n]===undefined)?'':String(imgs[n]);
+    li.addEventListener('click',function(e){if(!e.target.closest('.lk-ctl'))openRow(li)});
+    li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl'))openRow(li)});
+    lkOut.appendChild(li);lkUrls.push(u);
+  });
+  lkCopy.disabled=false;
+  lkStatus.textContent=names.length+(names.length===1?' link':' links')+' ready. Each opens in the same tab. Click a character to build its $c command.';
+}
+$('lk-go').addEventListener('click',makeLinks);
+$('lk-clr').addEventListener('click',function(){lkIn.value='';lkReset();lkIn.focus()});
+lkIn.addEventListener('input',lkReset);
+lkCopy.addEventListener('click',function(){
+  var t=lkUrls.join('\n');
+  function done(){lkCopied.textContent='Copied'}
+  function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
+});
+
+/* ---------- Character Upgrades ---------- */
+var upIn=$('up-in'),upOut=$('up-out'),upStatus=$('up-status'),upBtns=document.querySelectorAll('.perk'),upSel={},upMax=false;
+function upSync(){upBtns.forEach(function(b){var p=b.dataset.p,on=p==='max'?upMax:!!upSel[p];b.setAttribute('aria-pressed',on?'true':'false')})}
+function upReset(){upOut.value='';upStatus.textContent=''}
+upBtns.forEach(function(b){b.addEventListener('click',function(){
+  var p=b.dataset.p;
+  if(p==='max'){
+    if(upMax){upMax=false;upSel={}}else{upMax=true;for(var i=1;i<=10;i++)upSel[i]=true}
+  }else{
+    upMax=false;upSel[p]=!upSel[p];
+  }
+  upSync();upReset();
+})});
+function upCommand(){
+  var seen={},names=[];
+  upIn.value.split(/\r?\n/).forEach(function(line){var n=parseLinkLine(line).name;if(!n)return;var k=norm(n);if(!seen[k]){seen[k]=1;names.push(n)}});
+  if(!names.length)return {err:'Paste at least one character first.'};
+  var chosen=[];for(var i=1;i<=10;i++)if(upSel[i])chosen.push(i);
+  if(!upMax&&!chosen.length)return {err:'Choose at least one perk.'};
+  if(upMax)return {cmd:'$oiall '+names.join(' $ '),n:names.length};
+  var perks='';
+  chosen.forEach(function(p){var times=p<=5?6:1;for(var t=0;t<times;t++)perks+='$'+p});
+  return {cmd:'$oiy '+names.join(' $ ')+' '+perks,n:names.length};
+}
+$('up-go').addEventListener('click',function(){
+  var r=upCommand();
+  if(r.err){upOut.value='';upStatus.textContent=r.err;return}
+  upOut.value=r.cmd;
+  copyText(r.cmd,function(){
+    upStatus.textContent='Copied command for '+r.n+(r.n===1?' character':' characters')+'.'+(r.cmd.length>2000?' It is over 2000 characters, too long for one Discord message. Split the list.':'');
+  });
+});
+$('up-clr').addEventListener('click',function(){upIn.value='';upSel={};upMax=false;upSync();upReset();upIn.focus()});
+upIn.addEventListener('input',upReset);
+
+/* ---------- Sorter ---------- */
+var SKEY='mudae-sorter';
+var ITEMS={},SO={unsorted:[],sorted:[]},OBJ={},dragId=null,focusId=null;
+var soIn=$('so-in'),soStatus=$('so-status'),soCStatus=$('so-cstatus'),soOut=$('so-out'),soCopy=$('so-copy'),soCopied=$('so-copied'),zoneU=$('so-unsorted'),zoneS=$('so-sorted'),soCache=$('so-cache');
+var IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};
+
+function num(s){return s?parseInt(String(s).replace(/,/g,''),10):null}
+function fmtNum(n){return (n===null||n===undefined||isNaN(n))?'':n.toLocaleString('en-US')}
+function parseSortLine(raw){
+  var line=raw.replace(EMOJI,'').trim();
+  if(!line)return null;
+  var um=line.match(/https?:\/\/\S+/),url=um?um[0]:'';
+  var s=(um?line.slice(0,um.index):line).replace(/[\s-]+$/,'').trim();
+  var dot=s.search(/[\u00B7\u2022\u2219\u22C5]/),name,tail='';
+  if(dot>-1){
+    name=base(s.slice(0,dot)).replace(/\s+[+-]?\d[\d,.]*%\s*$/,'').trim();
+    tail=s.slice(dot);
+  }else{name=parseLinkLine(s).name}
+  if(!name)return null;
+  var k=tail.match(/\((\d[\d,]*)\)/),ka=tail.match(/(\d[\d,]*)\s*ka\b/i),sp=tail.match(/(\d[\d,]*)\s*sp\b/i);
+  return {name:name,keys:k?num(k[1]):null,ka:ka?num(ka[1]):null,sp:sp?num(sp[1]):null,url:url};
+}
+
+function saveSort(){try{localStorage.setItem(SKEY,JSON.stringify({items:ITEMS,unsorted:SO.unsorted,sorted:SO.sorted}))}catch(e){}}
+function restoreSort(){
+  try{
+    var d=JSON.parse(localStorage.getItem(SKEY)||'null');
+    if(d&&d.items&&typeof d.items==='object'){
+      ITEMS=d.items;
+      var ok=function(id){return typeof id==='string'&&ITEMS[id]};
+      SO={unsorted:(d.unsorted||[]).filter(ok),sorted:(d.sorted||[]).filter(ok)};
+    }
+  }catch(e){}
+}
+
+/* image cache in IndexedDB */
+var dbp=null;
+function idb(){
+  if(dbp)return dbp;
+  dbp=new Promise(function(res){
+    try{
+      var r=indexedDB.open('mudae-assistant',1);
+      r.onupgradeneeded=function(){r.result.createObjectStore('images')};
+      r.onsuccess=function(){res(r.result)};
+      r.onerror=function(){res(null)};
+      r.onblocked=function(){res(null)};
+    }catch(e){res(null)}
+  });
+  return dbp;
+}
+function idbDo(mode,fn){
+  return idb().then(function(db){
+    if(!db)return null;
+    return new Promise(function(res){
+      try{
+        var tx=db.transaction('images',mode),rq=fn(tx.objectStore('images'));
+        tx.oncomplete=function(){res(rq?rq.result:undefined)};
+        tx.onerror=tx.onabort=function(){res(null)};
+      }catch(e){res(null)}
+    });
+  });
+}
+function idbGet(u){return idbDo('readonly',function(s){return s.get(u)})}
+function idbPut(u,b){return idbDo('readwrite',function(s){return s.put(b,u)})}
+function idbClear(){return idbDo('readwrite',function(s){return s.clear()})}
+
+function addPh(card){
+  var p=document.createElement('div');p.className='ph';
+  p.textContent=(card.dataset.name||'?').charAt(0).toUpperCase();
+  card.insertBefore(p,card.firstChild);
+}
+function attachImg(card){
+  var u=card.dataset.url,old=card.querySelector('img,.ph');
+  while(old){old.remove();old=card.querySelector('img,.ph')}
+  var src=OBJ[u]||u;
+  if(!src){addPh(card);return}
+  var im=document.createElement('img');
+  im.alt='';im.draggable=false;im.referrerPolicy='no-referrer';
+  im.onerror=function(){im.remove();addPh(card)};
+  im.src=src;
+  card.insertBefore(im,card.firstChild);
+}
+function updateCards(u){document.querySelectorAll('.card').forEach(function(c){if(c.dataset.url===u)attachImg(c)})}
+function setObj(u,blob){if(OBJ[u])URL.revokeObjectURL(OBJ[u]);OBJ[u]=URL.createObjectURL(blob);updateCards(u)}
+
+function makeCard(it){
+  var c=document.createElement('div');
+  c.className='card';c.tabIndex=0;c.draggable=true;
+  c.dataset.id=it.id;c.dataset.url=it.url||'';c.dataset.name=it.name;
+  var bits=[];
+  if(it.keys!==null&&it.keys!==undefined)bits.push(fmtNum(it.keys)+' keys');
+  if(it.ka!==null&&it.ka!==undefined)bits.push(fmtNum(it.ka)+' ka');
+  if(it.sp!==null&&it.sp!==undefined)bits.push(fmtNum(it.sp)+' sp');
+  c.title=it.name+(bits.length?': '+bits.join(', '):'');
+  c.setAttribute('aria-label',c.title);
+  attachImg(c);
+  var nm=document.createElement('div');nm.className='nm';nm.textContent=it.name;c.appendChild(nm);
+  if(bits.length){
+    var st=document.createElement('div');st.className='st';
+    bits.forEach(function(b){var sp=document.createElement('span');sp.textContent=b;st.appendChild(sp)});
+    c.appendChild(st);
+  }
+  return c;
+}
+
+function renderSort(){
+  [[zoneU,SO.unsorted],[zoneS,SO.sorted]].forEach(function(z){
+    z[0].textContent='';
+    z[1].forEach(function(id){if(ITEMS[id])z[0].appendChild(makeCard(ITEMS[id]))});
+  });
+  $('so-ucount').textContent='('+SO.unsorted.length+')';
+  $('so-scount').textContent='('+SO.sorted.length+')';
+  var cmd=SO.sorted.length?'$smp '+SO.sorted.map(function(id){return ITEMS[id].name}).join('$'):'';
+  soOut.value=cmd;soCopy.disabled=!cmd;
+  soCopied.textContent=cmd.length>2000?'The command is over 2000 characters, too long for one Discord message.':'';
+  if(focusId){var f=document.querySelector('.card[data-id="'+focusId+'"]');if(f)f.focus();focusId=null}
+}
+
+function moveTo(id,zoneName,idx){
+  SO.unsorted=SO.unsorted.filter(function(x){return x!==id});
+  SO.sorted=SO.sorted.filter(function(x){return x!==id});
+  var arr=zoneName==='sorted'?SO.sorted:SO.unsorted;
+  if(idx===undefined||idx>arr.length)idx=arr.length;
+  arr.splice(idx,0,id);
+  saveSort();renderSort();
+}
+
+/* drag and drop */
+var mark=document.createElement('div');mark.className='dropmark';
+function cardsIn(z){return Array.prototype.filter.call(z.children,function(c){return c.classList.contains('card')&&c.dataset.id!==dragId})}
+function dropIndex(cs,x,y){
+  for(var i=0;i<cs.length;i++){
+    var r=cs[i].getBoundingClientRect();
+    if(y<r.top||(y<=r.bottom&&x<r.left+r.width/2))return i;
+  }
+  return cs.length;
+}
+function clearDrag(){
+  dragId=null;
+  if(mark.parentNode)mark.parentNode.removeChild(mark);
+  document.querySelectorAll('.zone.over').forEach(function(z){z.classList.remove('over')});
+  document.querySelectorAll('.card.dragging').forEach(function(c){c.classList.remove('dragging')});
+}
+[zoneU,zoneS].forEach(function(z){
+  var zn=z.dataset.zone;
+  z.addEventListener('dragstart',function(e){
+    var c=e.target.closest&&e.target.closest('.card');if(!c)return;
+    dragId=c.dataset.id;
+    e.dataTransfer.setData('text/plain',dragId);e.dataTransfer.effectAllowed='move';
+    setTimeout(function(){c.classList.add('dragging')},0);
+  });
+  z.addEventListener('dragend',clearDrag);
+  z.addEventListener('dragover',function(e){
+    if(!dragId)return;
+    e.preventDefault();e.dataTransfer.dropEffect='move';
+    z.classList.add('over');
+    var cs=cardsIn(z),i=dropIndex(cs,e.clientX,e.clientY);
+    if(i<cs.length)z.insertBefore(mark,cs[i]);else z.appendChild(mark);
+  });
+  z.addEventListener('dragleave',function(e){
+    if(!z.contains(e.relatedTarget)){z.classList.remove('over');if(mark.parentNode===z)z.removeChild(mark)}
+  });
+  z.addEventListener('drop',function(e){
+    if(!dragId)return;
+    e.preventDefault();
+    var id=dragId,cs=cardsIn(z),i=dropIndex(cs,e.clientX,e.clientY);
+    clearDrag();
+    moveTo(id,zn,i);
+  });
+  z.addEventListener('dblclick',function(e){
+    var c=e.target.closest&&e.target.closest('.card');if(!c)return;
+    moveTo(c.dataset.id,zn==='sorted'?'unsorted':'sorted');
+  });
+  z.addEventListener('keydown',function(e){
+    var c=e.target.closest&&e.target.closest('.card');if(!c)return;
+    var id=c.dataset.id;
+    if(e.key==='Enter'){
+      e.preventDefault();focusId=id;moveTo(id,zn==='sorted'?'unsorted':'sorted');
+    }else if(zn==='sorted'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
+      e.preventDefault();
+      var i=SO.sorted.indexOf(id),j=i+(e.key==='ArrowRight'?1:-1);
+      if(j<0||j>=SO.sorted.length)return;
+      SO.sorted.splice(i,1);SO.sorted.splice(j,0,id);
+      focusId=id;saveSort();renderSort();
+    }
+  });
+});
+
+/* loading the list and the images */
+function uniqueUrls(){
+  var seen={},out=[];
+  Object.keys(ITEMS).forEach(function(id){var u=ITEMS[id].url;if(u&&!seen[u]){seen[u]=1;out.push(u)}});
+  return out;
+}
+function updateUsage(extra){
+  if(navigator.storage&&navigator.storage.estimate){
+    navigator.storage.estimate().then(function(e){
+      var mb=Math.round((e.usage||0)/1048576);
+      soCStatus.textContent=(extra?extra+' ':'')+'Browser storage used by this site: '+mb+' MB.';
+    }).catch(function(){soCStatus.textContent=extra||''});
+  }else{soCStatus.textContent=extra||''}
+}
+function showCstat(){
+  var parts=[];
+  if(IMGSTAT.fromDisk)parts.push(IMGSTAT.fromDisk+' loaded from your computer');
+  if(IMGSTAT.saved)parts.push(IMGSTAT.saved+' newly saved');
+  if(IMGSTAT.pending>0)parts.push(IMGSTAT.pending+' downloading');
+  if(IMGSTAT.failed)parts.push(IMGSTAT.failed+' could not be saved');
+  var t=parts.length?'Images: '+parts.join(', ')+'.':'';
+  if(IMGSTAT.failed&&IMGSTAT.pending<=0)t+=' The site may not allow saving its images from this page. They still show from the website. To keep them, download them to a folder and use Add images from folder.';
+  if(IMGSTAT.pending>0)soCStatus.textContent=t;else updateUsage(t);
+}
+function fetchImages(){
+  var urls=uniqueUrls(),todo=[];
+  IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};
+  Promise.all(urls.map(function(u){
+    if(OBJ[u]){IMGSTAT.fromDisk++;return null}
+    return idbGet(u).then(function(b){
+      if(b&&b.size){setObj(u,b);IMGSTAT.fromDisk++}else todo.push(u);
+    });
+  })).then(function(){
+    if(!soCache.checked||!todo.length){showCstat();return}
+    IMGSTAT.pending=todo.length;showCstat();
+    var i=0,active=0;
+    function next(){
+      while(active<3&&i<todo.length){
+        (function(u){
+          active++;
+          fetch(u,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'})
+            .then(function(r){if(!r.ok)throw 0;return r.blob()})
+            .then(function(b){
+              if(!b.size||b.type.indexOf('image')!==0)throw 0;
+              return idbPut(u,b).then(function(k){if(k===null)throw 0;setObj(u,b);IMGSTAT.saved++});
+            })
+            .catch(function(){IMGSTAT.failed++})
+            .then(function(){active--;IMGSTAT.pending--;showCstat();next()});
+        })(todo[i++]);
+      }
+    }
+    next();
+  });
+}
+
+function loadList(){
+  var seen={},ids=[],n=0,items={};
+  soIn.value.split(/\r?\n/).forEach(function(line){
+    var p=parseSortLine(line);if(!p)return;
+    var k=norm(p.name);if(seen[k])return;seen[k]=1;
+    var id='c'+(n++);p.id=id;items[id]=p;ids.push(id);
+  });
+  if(!ids.length){soStatus.textContent='Paste a character list first.';return}
+  ITEMS=items;SO={unsorted:ids,sorted:[]};
+  soIn.value='';
+  saveSort();renderSort();
+  soStatus.textContent=ids.length+(ids.length===1?' character':' characters')+' loaded into Unsorted.';
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  fetchImages();
+}
+$('so-load').addEventListener('click',loadList);
+
+(function(){
+  var b=$('so-clr'),label=b.textContent;
+  b.addEventListener('click',function(){
+    if(b.dataset.armed==='1'){
+      b.dataset.armed='';b.textContent=label;
+      ITEMS={};SO={unsorted:[],sorted:[]};soIn.value='';saveSort();renderSort();
+      soStatus.textContent='Cleared.';return;
+    }
+    b.dataset.armed='1';b.textContent='Click again to clear';
+    setTimeout(function(){b.dataset.armed='';b.textContent=label},3000);
+  });
+})();
+
+function lastSeg(u){
+  var s=u.split(/[?#]/)[0].split('/').pop();
+  try{return decodeURIComponent(s)}catch(e){return s}
+}
+$('so-files').addEventListener('click',function(){$('so-file').click()});
+$('so-file').addEventListener('change',function(){
+  var input=this,files=Array.prototype.slice.call(input.files),bySeg={};
+  input.value='';
+  Object.keys(ITEMS).forEach(function(id){var u=ITEMS[id].url;if(u)bySeg[lastSeg(u)]=u});
+  var ok=0,skip=0,chain=Promise.resolve();
+  files.forEach(function(f){
+    chain=chain.then(function(){
+      var u=bySeg[f.name];
+      if(!u){skip++;return}
+      return idbPut(u,f).then(function(k){if(k!==null){setObj(u,f);ok++}else skip++});
+    });
+  });
+  chain.then(function(){
+    updateUsage('Saved '+ok+(ok===1?' image':' images')+' from the folder'+(skip?', '+skip+' files did not match a character':'')+'.');
+  });
+});
+$('so-wipe').addEventListener('click',function(){
+  idbClear().then(function(){
+    Object.keys(OBJ).forEach(function(u){URL.revokeObjectURL(OBJ[u])});
+    OBJ={};renderSort();updateUsage('Image cache cleared.');
+  });
+});
+soCopy.addEventListener('click',function(){
+  var t=soOut.value;
+  copyText(t,function(){soCopied.textContent='Copied.'+(t.length>2000?' It is over 2000 characters, too long for one Discord message.':'')});
+});
+
+restoreSort();
+renderSort();
+if(Object.keys(ITEMS).length)fetchImages();
+})();
+</script>
+</body>
+</html>
