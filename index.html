@@ -87,6 +87,18 @@ p.status{margin:0 0 16px}
 .card .nm{position:absolute;left:0;right:0;top:0;padding:8px 8px 20px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));color:#fff;font-size:.85rem;line-height:1.2;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .card .st{position:absolute;left:8px;bottom:8px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;font-size:.8rem;line-height:1.3;color:#fff}
 .card .st span{background:rgba(0,0,0,.7);padding:1px 6px;border-radius:6px}
+.card.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.card.sel::after{content:"\2713";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-text);font-size:14px;font-weight:700;line-height:22px;text-align:center}
+.card .st span{display:flex;align-items:center;gap:4px}
+.card .st span span{background:none;padding:0}
+.ico{width:1.25em;height:1.25em;flex:none}
+main.wide{max-width:1800px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.zh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px}
+.zh .wh{margin:0}
+.zsort{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.9rem}
+.zsort:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dropmark{width:4px;margin:0 -6px;align-self:stretch;min-height:198px;flex:none;background:var(--accent);border-radius:2px}
 </style>
 </head>
@@ -248,11 +260,23 @@ p.status{margin:0 0 16px}
 </div>
 <p class="status" id="so-cstatus" role="status"></p>
 
-<h2 class="wh">Unsorted <span id="so-ucount"></span></h2>
+<div class="cols">
+<div>
+<div class="zh"><h2 class="wh">Unsorted <span id="so-ucount"></span></h2><select class="zsort" data-zone="unsorted" aria-label="Sort Unsorted"><option value="">Sort by…</option>
+<option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
+<option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select></div>
 <div class="zone" id="so-unsorted" data-zone="unsorted" data-empty="Loaded characters appear here" role="group" aria-label="Unsorted characters"></div>
-<h2 class="wh">Sorted <span id="so-scount"></span></h2>
+</div>
+<div>
+<div class="zh"><h2 class="wh">Sorted <span id="so-scount"></span></h2><select class="zsort" data-zone="sorted" aria-label="Sort Sorted"><option value="">Sort by…</option>
+<option value="keys-desc">Keys: high to low</option><option value="keys-asc">Keys: low to high</option>
+<option value="ka-desc">ka: high to low</option><option value="ka-asc">ka: low to high</option>
+<option value="sp-desc">Spheres: high to low</option><option value="sp-asc">Spheres: low to high</option></select></div>
 <div class="zone" id="so-sorted" data-zone="sorted" data-empty="Drag characters here, in the order you want" role="group" aria-label="Sorted characters"></div>
-<p class="status">Drag a card to move it or change its position. You can also double-click a card, or select it and press Enter, to move it to the other area. In Sorted, the left and right arrow keys reorder the selected card.</p>
+</div>
+</div>
+<p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, the left and right arrow keys reorder a single card. Sorting from the drop-down reorders that area right away.</p>
 
 <div class="row">
 <button id="so-copy" type="button" disabled>Copy sort command</button>
@@ -305,7 +329,7 @@ copyBtn.addEventListener("click",function(){
 (function(){
 var $=function(id){return document.getElementById(id)};
 var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort']];
-function show(id){tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on})}
+function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on})}
 tabs.forEach(function(t){
   $(t[0]).addEventListener('click',function(){show(t[0])});
   $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);$(o).focus()}});
@@ -660,21 +684,32 @@ function attachImg(card){
 function updateCards(u){document.querySelectorAll('.card').forEach(function(c){if(c.dataset.url===u)attachImg(c)})}
 function setObj(u,blob){if(OBJ[u])URL.revokeObjectURL(OBJ[u]);OBJ[u]=URL.createObjectURL(blob);updateCards(u)}
 
+var KA_SVG='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 1L20 6L18 17L10 23L4 15L6 5Z" fill="#6b7fe0" stroke="#3b4aa8" stroke-width="1" stroke-linejoin="round"/><path d="M13 1L20 6L12 10L6 5Z" fill="#d6defc"/><path d="M12 10L20 6L18 17Z" fill="#9db0f5"/><path d="M6 5L12 10L10 23L4 15Z" fill="#7a8ee8"/><path d="M12 10L18 17L10 23Z" fill="#4a5bc4"/></svg>';
+var SEL={ids:[],zone:null,anchor:null},DRAG=[];
+function selHas(id){return SEL.ids.indexOf(id)>-1}
+function syncSel(){document.querySelectorAll('.card').forEach(function(c){c.classList.toggle('sel',selHas(c.dataset.id))})}
+function clearSel(){SEL={ids:[],zone:null,anchor:null};syncSel()}
 function makeCard(it){
   var c=document.createElement('div');
   c.className='card';c.tabIndex=0;c.draggable=true;
   c.dataset.id=it.id;c.dataset.url=it.url||'';c.dataset.name=it.name;
   var bits=[];
-  if(it.keys!==null&&it.keys!==undefined)bits.push(fmtNum(it.keys)+' keys');
-  if(it.ka!==null&&it.ka!==undefined)bits.push(fmtNum(it.ka)+' ka');
-  if(it.sp!==null&&it.sp!==undefined)bits.push(fmtNum(it.sp)+' sp');
+  var icons=[];
+  if(it.keys!==null&&it.keys!==undefined){bits.push(fmtNum(it.keys)+' keys');icons.push(['\uD83D\uDD11',fmtNum(it.keys)])}
+  if(it.ka!==null&&it.ka!==undefined){bits.push(fmtNum(it.ka)+' ka');icons.push([KA_SVG,fmtNum(it.ka)])}
+  if(it.sp!==null&&it.sp!==undefined){bits.push(fmtNum(it.sp)+' sp'+(it.sp===30000?' (MAX)':''));icons.push(['\uD83D\uDD34',it.sp===30000?'MAX':fmtNum(it.sp)])}
+  if(selHas(it.id))c.classList.add('sel');
   c.title=it.name+(bits.length?': '+bits.join(', '):'');
   c.setAttribute('aria-label',c.title);
   attachImg(c);
   var nm=document.createElement('div');nm.className='nm';nm.textContent=it.name;c.appendChild(nm);
-  if(bits.length){
+  if(icons.length){
     var st=document.createElement('div');st.className='st';
-    bits.forEach(function(b){var sp=document.createElement('span');sp.textContent=b;st.appendChild(sp)});
+    icons.forEach(function(b){
+      var sp=document.createElement('span');
+      if(b[0].charAt(0)==='<')sp.innerHTML=b[0];else{var e=document.createElement('span');e.textContent=b[0];sp.appendChild(e)}
+      sp.appendChild(document.createTextNode(b[1]));st.appendChild(sp);
+    });
     c.appendChild(st);
   }
   return c;
@@ -693,18 +728,31 @@ function renderSort(){
   if(focusId){var f=document.querySelector('.card[data-id="'+focusId+'"]');if(f)f.focus();focusId=null}
 }
 
-function moveTo(id,zoneName,idx){
-  SO.unsorted=SO.unsorted.filter(function(x){return x!==id});
-  SO.sorted=SO.sorted.filter(function(x){return x!==id});
+function moveMany(ids,zoneName,idx){
+  var from=SO.sorted.indexOf(ids[0])>-1?SO.sorted:SO.unsorted;
+  ids=ids.slice().sort(function(a,b){return from.indexOf(a)-from.indexOf(b)});
+  SO.unsorted=SO.unsorted.filter(function(x){return ids.indexOf(x)<0});
+  SO.sorted=SO.sorted.filter(function(x){return ids.indexOf(x)<0});
   var arr=zoneName==='sorted'?SO.sorted:SO.unsorted;
   if(idx===undefined||idx>arr.length)idx=arr.length;
-  arr.splice(idx,0,id);
+  Array.prototype.splice.apply(arr,[idx,0].concat(ids));
+  SEL={ids:[],zone:null,anchor:null};
   saveSort();renderSort();
 }
+function moveTo(id,zoneName,idx){moveMany([id],zoneName,idx)}
+function sortZone(zn,mode){
+  var f=mode.split('-'),field=f[0],dir=f[1]==='asc'?1:-1,arr=zn==='sorted'?SO.sorted:SO.unsorted;
+  function v(id){var x=ITEMS[id][field];return (x===null||x===undefined)?-1:x}
+  arr.sort(function(a,b){return (v(a)-v(b))*dir});
+  saveSort();renderSort();
+}
+document.querySelectorAll('.zsort').forEach(function(sel){
+  sel.addEventListener('change',function(){if(sel.value)sortZone(sel.dataset.zone,sel.value);sel.value=''});
+});
 
 /* drag and drop */
 var mark=document.createElement('div');mark.className='dropmark';
-function cardsIn(z){return Array.prototype.filter.call(z.children,function(c){return c.classList.contains('card')&&c.dataset.id!==dragId})}
+function cardsIn(z){return Array.prototype.filter.call(z.children,function(c){return c.classList.contains('card')&&DRAG.indexOf(c.dataset.id)<0})}
 function dropIndex(cs,x,y){
   for(var i=0;i<cs.length;i++){
     var r=cs[i].getBoundingClientRect();
@@ -713,7 +761,7 @@ function dropIndex(cs,x,y){
   return cs.length;
 }
 function clearDrag(){
-  dragId=null;
+  dragId=null;DRAG=[];
   if(mark.parentNode)mark.parentNode.removeChild(mark);
   document.querySelectorAll('.zone.over').forEach(function(z){z.classList.remove('over')});
   document.querySelectorAll('.card.dragging').forEach(function(c){c.classList.remove('dragging')});
@@ -723,8 +771,24 @@ function clearDrag(){
   z.addEventListener('dragstart',function(e){
     var c=e.target.closest&&e.target.closest('.card');if(!c)return;
     dragId=c.dataset.id;
+    if(!selHas(dragId)||SEL.zone!==zn){SEL={ids:[dragId],zone:zn,anchor:dragId};syncSel()}
+    DRAG=SEL.ids.slice();
     e.dataTransfer.setData('text/plain',dragId);e.dataTransfer.effectAllowed='move';
-    setTimeout(function(){c.classList.add('dragging')},0);
+    setTimeout(function(){DRAG.forEach(function(id){var d=z.querySelector('.card[data-id="'+id+'"]');if(d)d.classList.add('dragging')})},0);
+  });
+  z.addEventListener('click',function(e){
+    var c=e.target.closest&&e.target.closest('.card');
+    if(!c){clearSel();return}
+    var id=c.dataset.id,arr=zn==='sorted'?SO.sorted:SO.unsorted;
+    if(SEL.zone!==zn)SEL={ids:[],zone:zn,anchor:null};
+    if(e.shiftKey&&SEL.anchor&&arr.indexOf(SEL.anchor)>-1){
+      var a=arr.indexOf(SEL.anchor),b=arr.indexOf(id),lo=Math.min(a,b),hi=Math.max(a,b),range=arr.slice(lo,hi+1);
+      if(e.ctrlKey||e.metaKey)range.forEach(function(x){if(!selHas(x))SEL.ids.push(x)});else SEL.ids=range;
+    }else if(e.ctrlKey||e.metaKey){
+      if(selHas(id))SEL.ids=SEL.ids.filter(function(x){return x!==id});else SEL.ids.push(id);
+      SEL.anchor=id;
+    }else{SEL.ids=[id];SEL.anchor=id}
+    syncSel();
   });
   z.addEventListener('dragend',clearDrag);
   z.addEventListener('dragover',function(e){
@@ -740,19 +804,25 @@ function clearDrag(){
   z.addEventListener('drop',function(e){
     if(!dragId)return;
     e.preventDefault();
-    var id=dragId,cs=cardsIn(z),i=dropIndex(cs,e.clientX,e.clientY);
+    var ids=DRAG.slice(),cs=cardsIn(z),i=dropIndex(cs,e.clientX,e.clientY);
     clearDrag();
-    moveTo(id,zn,i);
+    moveMany(ids,zn,i);
   });
   z.addEventListener('dblclick',function(e){
     var c=e.target.closest&&e.target.closest('.card');if(!c)return;
-    moveTo(c.dataset.id,zn==='sorted'?'unsorted':'sorted');
+    var id=c.dataset.id;
+    moveMany(selHas(id)?SEL.ids.slice():[id],zn==='sorted'?'unsorted':'sorted');
   });
   z.addEventListener('keydown',function(e){
     var c=e.target.closest&&e.target.closest('.card');if(!c)return;
     var id=c.dataset.id;
     if(e.key==='Enter'){
-      e.preventDefault();focusId=id;moveTo(id,zn==='sorted'?'unsorted':'sorted');
+      e.preventDefault();focusId=id;moveMany(selHas(id)?SEL.ids.slice():[id],zn==='sorted'?'unsorted':'sorted');
+    }else if(e.key===' '){
+      e.preventDefault();
+      if(SEL.zone!==zn)SEL={ids:[],zone:zn,anchor:null};
+      if(selHas(id))SEL.ids=SEL.ids.filter(function(x){return x!==id});else SEL.ids.push(id);
+      SEL.anchor=id;syncSel();
     }else if(zn==='sorted'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){
       e.preventDefault();
       var i=SO.sorted.indexOf(id),j=i+(e.key==='ArrowRight'?1:-1);
@@ -826,7 +896,7 @@ function loadList(){
     var id='c'+(n++);p.id=id;items[id]=p;ids.push(id);
   });
   if(!ids.length){soStatus.textContent='Paste a character list first.';return}
-  ITEMS=items;SO={unsorted:ids,sorted:[]};
+  ITEMS=items;SO={unsorted:ids,sorted:[]};SEL={ids:[],zone:null,anchor:null};
   soIn.value='';
   saveSort();renderSort();
   soStatus.textContent=ids.length+(ids.length===1?' character':' characters')+' loaded into Unsorted.';
@@ -840,7 +910,7 @@ $('so-load').addEventListener('click',loadList);
   b.addEventListener('click',function(){
     if(b.dataset.armed==='1'){
       b.dataset.armed='';b.textContent=label;
-      ITEMS={};SO={unsorted:[],sorted:[]};soIn.value='';saveSort();renderSort();
+      SEL={ids:[],zone:null,anchor:null};ITEMS={};SO={unsorted:[],sorted:[]};soIn.value='';saveSort();renderSort();
       soStatus.textContent='Cleared.';return;
     }
     b.dataset.armed='1';b.textContent='Click again to clear';
