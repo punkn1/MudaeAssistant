@@ -93,6 +93,7 @@ p.status{margin:0 0 16px}
 .card .st span span{background:none;padding:0}
 .ico{width:1.25em;height:1.25em;flex:none}
 main.wide{max-width:1800px}
+main.wide .top{max-width:828px;margin-left:auto;margin-right:auto}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .zh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 6px}
@@ -245,6 +246,7 @@ main.wide{max-width:1800px}
 
 <section id="tab-sort" role="tabpanel" aria-labelledby="t-sort" hidden>
 <p class="sub">Paste your characters with their stats. They start in Unsorted. Drag them into Sorted and put them in order, then copy the command.</p>
+<div class="row"><button id="so-listcmd" type="button" class="ghost">Copy List Command</button><span class="status" id="so-listmsg" role="status"></span></div>
 <label for="so-in">Character list</label>
 <textarea id="so-in" placeholder="Nazuna Nanakusa   +250% ·   (93) · 8,366 ka · 30,000 sp - https://mudae.net/uploads/..."></textarea>
 <div class="row">
@@ -280,7 +282,6 @@ main.wide{max-width:1800px}
 
 <div class="row">
 <button id="so-copy" type="button" disabled>Copy sort command</button>
-<button id="so-listcmd" type="button" class="ghost">Copy List Command</button>
 <span class="status" id="so-copied" role="status"></span>
 </div>
 <label for="so-out">Sort command</label>
@@ -950,7 +951,7 @@ soCopy.addEventListener('click',function(){
   copyText(t,function(){soCopied.textContent='Copied.'+(t.length>2000?' It is over 2000 characters, too long for one Discord message.':'')});
 });
 
-$('so-listcmd').addEventListener('click',function(){copyText('$mmykzmi-s',function(){soCopied.textContent='Copied $mmykzmi-s'})});
+$('so-listcmd').addEventListener('click',function(){copyText('$mmykzmi-s',function(){$('so-listmsg').textContent='Copied $mmykzmi-s'})});
 restoreSort();
 renderSort();
 if(Object.keys(ITEMS).length)fetchImages();
