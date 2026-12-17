@@ -106,6 +106,22 @@ body{overflow-x:clip}
 .zh .wh{margin:0}
 .zsort{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.9rem}
 .zsort:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cmenu{position:fixed;z-index:50;min-width:190px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.cmenu button{display:block;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:6px;background:transparent;color:var(--text);font:inherit;font-weight:500;cursor:pointer}
+.cmenu button:hover,.cmenu button:focus-visible{background:var(--ghost);outline:none}
+.cmenu button[disabled]{color:var(--muted);cursor:default;background:transparent}
+.cmenu .danger{color:#d92d20}
+.cmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.mback{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.mdlg{width:100%;max-width:420px;background:var(--surface);color:var(--text);border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.mdlg h2{margin:0 0 12px;font-size:1.1rem}
+.mdlg label{display:block;margin:10px 0 4px;font-weight:600;font-size:.9rem}
+.mdlg input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+.mdlg input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mdlg .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mdlg .mhint{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+.mdlg .merr{color:#d92d20;font-size:.9rem;min-height:1.3em;margin:8px 0 0}
+.mdlg .mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .dropmark{width:4px;margin:0 -6px;align-self:stretch;min-height:198px;flex:none;background:var(--accent);border-radius:2px}
 </style>
 </head>
@@ -290,7 +306,7 @@ body{overflow-x:clip}
 <div class="zone" id="so-sorted" data-zone="sorted" data-empty="Drag characters here, in the order you want" role="group" aria-label="Sorted characters"></div>
 </div>
 </div>
-<p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, select one card and use the left and right arrow keys to nudge it one place, or up and down to move it a row. Sorting from the drop-downs reorders that area right away, and the second drop-down breaks ties from the first. Moving cards by hand clears the drop-downs.</p>
+<p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, select one card and use the left and right arrow keys to nudge it one place, or up and down to move it a row. Sorting from the drop-downs reorders that area right away, and the second drop-down breaks ties from the first. Moving cards by hand clears the drop-downs. Right-click a card to edit it, move it to the front or back, or delete it.</p>
 
 <div class="row">
 <button id="so-copy" type="button" disabled>Copy sort command</button>
@@ -998,6 +1014,131 @@ soCopy.addEventListener('click',function(){
 });
 
 $('so-listcmd').addEventListener('click',function(){copyText('$mmy+kz+mi-s',function(){$('so-listmsg').textContent='Copied $mmy+kz+mi-s'})});
+
+/* ---------- right-click menu, edit, front/back, delete ---------- */
+var menuEl=null,menuFrom=null;
+function closeMenu(refocus){
+  if(menuEl){menuEl.remove();menuEl=null}
+  if(refocus&&menuFrom){var c=document.querySelector('.card[data-id="'+menuFrom+'"]');if(c)c.focus()}
+  menuFrom=null;
+}
+function arrOf(zn){return zn==='sorted'?SO.sorted:SO.unsorted}
+function reorderEdge(zn,ids,toFront){
+  var arr=arrOf(zn);
+  ids=ids.slice().sort(function(a,b){return arr.indexOf(a)-arr.indexOf(b)});
+  var rest=arr.filter(function(x){return ids.indexOf(x)<0});
+  var out=toFront?ids.concat(rest):rest.concat(ids);
+  arr.length=0;Array.prototype.push.apply(arr,out);
+  resetSortUI(zn);saveSort();renderSort();
+}
+function deleteItems(ids){
+  ids.forEach(function(id){delete ITEMS[id]});
+  SO.unsorted=SO.unsorted.filter(function(x){return ids.indexOf(x)<0});
+  SO.sorted=SO.sorted.filter(function(x){return ids.indexOf(x)<0});
+  SEL={ids:[],zone:null,anchor:null};
+  saveSort();renderSort();
+  soStatus.textContent='Deleted '+ids.length+(ids.length===1?' character.':' characters.');
+}
+function openMenu(x,y,zn,cardId){
+  closeMenu();
+  if(!selHas(cardId)||SEL.zone!==zn){SEL={ids:[cardId],zone:zn,anchor:cardId};syncSel()}
+  var ids=SEL.ids.slice(),many=ids.length>1;
+  menuFrom=cardId;
+  var m=document.createElement('div');m.className='cmenu';m.setAttribute('role','menu');
+  function item(label,fn,cls,disabled){
+    var b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=label;
+    if(cls)b.className=cls;
+    if(disabled)b.disabled=true;
+    else b.addEventListener('click',function(){var from=menuFrom;closeMenu(false);fn(from)});
+    m.appendChild(b);
+  }
+  item(many?'Edit (select one card)':'Edit\u2026',function(id){openEdit(id)},'',many);
+  item(many?'Move '+ids.length+' to front':'Move to front',function(){focusId=cardId;reorderEdge(zn,ids,true)});
+  item(many?'Move '+ids.length+' to back':'Move to back',function(){focusId=cardId;reorderEdge(zn,ids,false)});
+  m.appendChild(document.createElement('hr'));
+  item(many?'Delete '+ids.length+' characters':'Delete',function(){deleteItems(ids)},'danger');
+  document.body.appendChild(m);menuEl=m;
+  var r=m.getBoundingClientRect();
+  m.style.left=Math.max(4,Math.min(x,window.innerWidth-r.width-4))+'px';
+  m.style.top=Math.max(4,Math.min(y,window.innerHeight-r.height-4))+'px';
+  var first=m.querySelector('button:not([disabled])');if(first)first.focus();
+}
+[zoneU,zoneS].forEach(function(z){
+  z.addEventListener('contextmenu',function(e){
+    var c=e.target.closest&&e.target.closest('.card');
+    if(!c)return;
+    e.preventDefault();
+    var x=e.clientX,y=e.clientY;
+    if(!x&&!y){var r=c.getBoundingClientRect();x=r.left+20;y=r.top+20}
+    openMenu(x,y,z.dataset.zone,c.dataset.id);
+  });
+});
+document.addEventListener('mousedown',function(e){if(menuEl&&!menuEl.contains(e.target))closeMenu(false)});
+window.addEventListener('scroll',function(){closeMenu(false)},true);
+window.addEventListener('resize',function(){closeMenu(false)});
+document.addEventListener('keydown',function(e){
+  if(!menuEl)return;
+  if(e.key==='Escape'){e.preventDefault();closeMenu(true)}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    var bs=Array.prototype.filter.call(menuEl.querySelectorAll('button'),function(b){return !b.disabled}),i=bs.indexOf(document.activeElement);
+    i=(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs[i].focus();
+  }else if(e.key==='Tab'){closeMenu(true)}
+});
+
+function openEdit(id){
+  var it=ITEMS[id];if(!it)return;
+  var back=document.createElement('div');back.className='mback';
+  var d=document.createElement('div');d.className='mdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','ed-h');
+  d.innerHTML='<h2 id="ed-h">Edit character</h2>'
+   +'<label for="ed-name">Name</label><input id="ed-name" type="text" autocomplete="off">'
+   +'<div class="grid3"><div><label for="ed-keys">Keys</label><input id="ed-keys" type="text" inputmode="numeric" autocomplete="off"></div>'
+   +'<div><label for="ed-ka">ka</label><input id="ed-ka" type="text" inputmode="numeric" autocomplete="off"></div>'
+   +'<div><label for="ed-sp">Spheres</label><input id="ed-sp" type="text" inputmode="numeric" autocomplete="off"></div></div>'
+   +'<p class="mhint">If a number in brackets is really part of the name, put it in the name, for example Name (5), and clear Keys.</p>'
+   +'<label for="ed-url">Image link</label><input id="ed-url" type="text" autocomplete="off">'
+   +'<p class="merr" id="ed-err" role="alert"></p>'
+   +'<div class="mrow"><button type="button" class="ghost" id="ed-cancel">Cancel</button><button type="button" id="ed-save">Save</button></div>';
+  back.appendChild(d);document.body.appendChild(back);
+  var f=function(n){return d.querySelector('#ed-'+n)};
+  f('name').value=it.name;
+  f('keys').value=(it.keys===null||it.keys===undefined)?'':fmtNum(it.keys);
+  f('ka').value=(it.ka===null||it.ka===undefined)?'':fmtNum(it.ka);
+  f('sp').value=(it.sp===null||it.sp===undefined)?'':fmtNum(it.sp);
+  f('url').value=it.url||'';
+  function close(){back.remove();document.removeEventListener('keydown',onKey,true);var c=document.querySelector('.card[data-id="'+id+'"]');if(c)c.focus()}
+  function parseN(v,label){
+    v=v.replace(/[\s,]/g,'');
+    if(v==='')return {v:null};
+    if(!/^\d+$/.test(v))return {err:label+' must be a whole number, or empty.'};
+    return {v:parseInt(v,10)};
+  }
+  function save(){
+    var name=f('name').value.replace(/\s+/g,' ').trim();
+    if(!name){f('err').textContent='The name can\'t be empty.';f('name').focus();return}
+    var k=parseN(f('keys').value,'Keys'),a=parseN(f('ka').value,'ka'),q=parseN(f('sp').value,'Spheres');
+    var bad=k.err||a.err||q.err;
+    if(bad){f('err').textContent=bad;return}
+    var url=f('url').value.trim(),urlChanged=url!==(it.url||'');
+    it.name=name;it.keys=k.v;it.ka=a.v;it.sp=q.v;it.url=url;
+    saveSort();focusId=id;renderSort();close();
+    if(urlChanged)fetchImages();
+  }
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+    else if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();save()}
+    else if(e.key==='Tab'){
+      var els=d.querySelectorAll('input,button'),first=els[0],last=els[els.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  }
+  document.addEventListener('keydown',onKey,true);
+  f('save').addEventListener('click',save);f('cancel').addEventListener('click',close);
+  back.addEventListener('mousedown',function(e){if(e.target===back)close()});
+  f('name').focus();f('name').select();
+}
+
 restoreSort();
 renderSort();
 if(Object.keys(ITEMS).length)fetchImages();
