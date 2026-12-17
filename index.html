@@ -1496,6 +1496,18 @@ function openMenu(x,y,zn,cardId){
     });
     soStatus.textContent=blocked?'Your browser blocked '+blocked+' of the tabs. Allow pop-ups for this site, then try again.':'Opened '+opened+' Mudae pages'+(list.length>max?' (the first '+max+' of '+list.length+')':'')+'.';
   });
+  item(many?'Upgrade '+ids.length+' characters':'Upgrade Character',function(){
+    var arr=arrOf(zn),list=ids.slice().sort(function(a,b){return arr.indexOf(a)-arr.indexOf(b)});
+    var have={};upIn.value.split(/\r?\n/).forEach(function(l){var n=parseLinkLine(l).name;if(n)have[norm(n)]=1});
+    var add=[];list.forEach(function(x){var n=ITEMS[x]&&ITEMS[x].name;if(n&&!have[norm(n)]){have[norm(n)]=1;add.push(n)}});
+    if(add.length){
+      var v=upIn.value;if(v&&!/\n$/.test(v))v+='\n';
+      upIn.value=v+add.join('\n')+'\n';
+      upIn.dispatchEvent(new Event('input'));
+    }
+    var dup=list.length-add.length;
+    soStatus.textContent=add.length?'Added '+add.length+(add.length===1?' character':' characters')+' to the Character Upgrades list'+(dup?' ('+dup+' already there)':'')+'.':(list.length===1?'That character is':'Those characters are')+' already in the Character Upgrades list.';
+  });
   m.appendChild(document.createElement('hr'));
   item(many?'Delete '+ids.length+' characters':'Delete',function(){deleteItems(ids)},'danger');
   document.body.appendChild(m);menuEl=m;
