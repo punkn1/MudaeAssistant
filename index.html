@@ -324,6 +324,7 @@ body{overflow-x:clip}
 <input id="so-file" type="file" accept="image/*" multiple hidden>
 </div>
 <p class="status" id="so-cstatus" role="status"></p>
+<div class="row"><button id="so-failbtn" type="button" class="ghost" hidden>Show images that failed</button></div>
 
 <div class="cols">
 <div class="col">
@@ -1048,12 +1049,87 @@ function showCstat(){
   if(IMGSTAT.pending>0)parts.push(IMGSTAT.pending+' downloading');
   if(IMGSTAT.failed)parts.push(IMGSTAT.failed+' could not be saved');
   var t=parts.length?'Images: '+parts.join(', ')+'.':'';
-  if(IMGSTAT.failed&&IMGSTAT.pending<=0)t+=' The site may not allow saving its images from this page. They still show from the website. To keep them, download them to a folder and use Add images from folder.';
+  if(IMGSTAT.failed&&IMGSTAT.pending<=0)t+=' Those images may still show from the website. Use the button below to see which characters and why.';
   if(IMGSTAT.pending>0)soCStatus.textContent=t;else updateUsage(t);
+  updateFailBtn();
 }
+var IMGFAIL={};
+function delay(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function reasonOf(e){return (e&&e.reason)?e.reason:'Network error, or the site does not allow downloads from this page (CORS)'}
+function fetchOne(u){
+  return fetch(u,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'})
+    .then(function(r){if(!r.ok)throw {reason:'HTTP '+r.status+(r.statusText?' '+r.statusText:'')};return r.blob()})
+    .then(function(b){
+      if(!b.size)throw {reason:'Empty response'};
+      if(b.type.indexOf('image')!==0)throw {reason:'Not an image (got '+(b.type||'unknown type')+')'};
+      return idbPut(u,b).then(function(k){if(k===null)throw {reason:'The browser refused to save it (storage may be full or blocked)'};setObj(u,b)});
+    });
+}
+function failUrls(){
+  var used={};Object.keys(ITEMS).forEach(function(id){if(ITEMS[id].url)used[ITEMS[id].url]=1});
+  return Object.keys(IMGFAIL).filter(function(u){return used[u]});
+}
+function updateFailBtn(){
+  var n=failUrls().length,b=$('so-failbtn');
+  b.hidden=!(n>0&&IMGSTAT.pending<=0);
+  b.textContent='Show the '+n+(n===1?' image':' images')+' that failed';
+}
+function imgShows(u){
+  var found=false,ok=false;
+  document.querySelectorAll('.card').forEach(function(c){
+    if(c.dataset.url!==u)return;
+    found=true;var im=c.querySelector('img');if(im&&im.complete&&im.naturalWidth>0)ok=true;
+  });
+  return found?(ok?'yes':'no'):'unknown';
+}
+function openFailList(){
+  var urls=failUrls();if(!urls.length)return;
+  var rows=[];
+  urls.forEach(function(u){
+    var names=Object.keys(ITEMS).filter(function(id){return ITEMS[id].url===u}).map(function(id){return ITEMS[id].name});
+    rows.push({u:u,names:names.length?names:['(no character found)'],reason:IMGFAIL[u],shows:imgShows(u)});
+  });
+  var back=document.createElement('div');back.className='mback';
+  var d=document.createElement('div');d.className='mdlg bkdlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','fl-h');
+  var h=document.createElement('h2');h.id='fl-h';h.textContent=rows.length+(rows.length===1?' image':' images')+' could not be saved';d.appendChild(h);
+  var intro=document.createElement('p');intro.className='mhint';
+  intro.textContent='These images could not be downloaded and saved on this computer. "Shows on card" says whether the card currently displays the image from the website.';d.appendChild(intro);
+  var ul=document.createElement('ul');ul.style.cssText='margin:12px 0 0;padding:0;list-style:none;max-height:50vh;overflow:auto';
+  rows.forEach(function(r){
+    var li=document.createElement('li');li.style.cssText='padding:8px 0;border-top:1px solid var(--line)';
+    var n=document.createElement('div');n.style.fontWeight='600';n.textContent=r.names.join(', ');
+    var m=document.createElement('div');m.style.cssText='color:var(--muted);font-size:.85rem';m.textContent=r.reason+'. Shows on card: '+r.shows+'. ';
+    var a=document.createElement('a');a.href=r.u;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open image link';
+    m.appendChild(a);li.appendChild(n);li.appendChild(m);ul.appendChild(li);
+  });
+  d.appendChild(ul);
+  var msg=document.createElement('p');msg.className='status';msg.setAttribute('role','status');d.appendChild(msg);
+  var row=document.createElement('div');row.className='mrow';
+  function btn(t,cls,fn){var b=document.createElement('button');b.type='button';b.textContent=t;if(cls)b.className=cls;b.addEventListener('click',fn);row.appendChild(b);return b}
+  btn('Copy list','ghost',function(){
+    var txt=rows.map(function(r){return r.names.join(', ')+' | '+r.reason+' | shows on card: '+r.shows+' | '+r.u}).join('\n');
+    copyText(txt,function(){msg.textContent='Copied.'});
+  });
+  btn('Close','ghost',close);
+  var retry=btn('Retry these','',function(){close();fetchImages()});
+  d.appendChild(row);back.appendChild(d);document.body.appendChild(back);
+  function close(){back.remove();document.removeEventListener('keydown',onKey,true);$('so-failbtn').focus()}
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
+    else if(e.key==='Tab'){
+      var els=d.querySelectorAll('a,button'),first=els[0],last=els[els.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  }
+  document.addEventListener('keydown',onKey,true);
+  back.addEventListener('mousedown',function(e){if(e.target===back)close()});
+  retry.focus();
+}
+$('so-failbtn').addEventListener('click',openFailList);
 function fetchImages(){
   var urls=uniqueUrls(),todo=[];
-  IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};
+  IMGSTAT={saved:0,failed:0,pending:0,fromDisk:0};IMGFAIL={};
   Promise.all(urls.map(function(u){
     if(OBJ[u]){IMGSTAT.fromDisk++;return null}
     return idbGet(u).then(function(b){
@@ -1067,13 +1143,9 @@ function fetchImages(){
       while(active<3&&i<todo.length){
         (function(u){
           active++;
-          fetch(u,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'})
-            .then(function(r){if(!r.ok)throw 0;return r.blob()})
-            .then(function(b){
-              if(!b.size||b.type.indexOf('image')!==0)throw 0;
-              return idbPut(u,b).then(function(k){if(k===null)throw 0;setObj(u,b);IMGSTAT.saved++});
-            })
-            .catch(function(){IMGSTAT.failed++})
+          fetchOne(u)
+            .catch(function(){return delay(1200).then(function(){return fetchOne(u)})})
+            .then(function(){IMGSTAT.saved++},function(e){IMGFAIL[u]=reasonOf(e);IMGSTAT.failed++})
             .then(function(){active--;IMGSTAT.pending--;showCstat();next()});
         })(todo[i++]);
       }
@@ -1104,7 +1176,7 @@ $('so-load').addEventListener('click',loadList);
   b.addEventListener('click',function(){
     if(b.dataset.armed==='1'){
       b.dataset.armed='';b.textContent=label;
-      SEL={ids:[],zone:null,anchor:null};ITEMS={};SO={unsorted:[],sorted:[]};soIn.value='';saveSort();renderSort();
+      SEL={ids:[],zone:null,anchor:null};ITEMS={};SO={unsorted:[],sorted:[]};IMGFAIL={};updateFailBtn();soIn.value='';saveSort();renderSort();
       soStatus.textContent='Cleared.';return;
     }
     b.dataset.armed='1';b.textContent='Click again to clear';
@@ -1126,11 +1198,12 @@ $('so-file').addEventListener('change',function(){
     chain=chain.then(function(){
       var u=bySeg[f.name];
       if(!u){skip++;return}
-      return idbPut(u,f).then(function(k){if(k!==null){setObj(u,f);ok++}else skip++});
+      return idbPut(u,f).then(function(k){if(k!==null){setObj(u,f);delete IMGFAIL[u];ok++}else skip++});
     });
   });
   chain.then(function(){
     updateUsage('Saved '+ok+(ok===1?' image':' images')+' from the folder'+(skip?', '+skip+' files did not match a character':'')+'.');
+    updateFailBtn();
   });
 });
 $('so-wipe').addEventListener('click',function(){
