@@ -309,11 +309,16 @@ body{overflow-x:clip}
 <p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, select one card and use the left and right arrow keys to nudge it one place, or up and down to move it a row. Sorting from the drop-downs reorders that area right away, and the second drop-down breaks ties from the first. Moving cards by hand clears the drop-downs. Right-click a card to edit it, move it to the front or back, or delete it.</p>
 
 <div class="row">
+<label class="chk" for="so-nitro"><input type="checkbox" id="so-nitro"> Nitro (messages up to 4,000 characters instead of 2,000)</label>
+</div>
+<div class="row">
 <button id="so-copy" type="button" disabled>Copy sort command</button>
 <span class="status" id="so-copied" role="status"></span>
 </div>
+<p class="status" id="so-info"></p>
 <label for="so-out">Sort command</label>
 <textarea id="so-out" readonly placeholder="The sort command appears here once characters are in Sorted"></textarea>
+<div id="so-more"></div>
 </section>
 </main>
 <script>
@@ -748,6 +753,45 @@ function makeCard(it){
   return c;
 }
 
+var PARTS=[];
+function getLimit(){return $('so-nitro').checked?4000:2000}
+function buildParts(){
+  var names=SO.sorted.map(function(id){return ITEMS[id].name}),limit=getLimit(),chunks=[],cur=[],len=5,start=0,fresh=0;
+  names.forEach(function(n,i){
+    var add=(cur.length?1:0)+n.length;
+    if(cur.length&&fresh>0&&len+add>limit){
+      chunks.push({from:start,names:cur});
+      var prev=cur[cur.length-1];
+      start=i-1;cur=[prev];len=5+prev.length;fresh=0;add=1+n.length;
+    }
+    cur.push(n);len+=add;fresh++;
+  });
+  if(fresh>0)chunks.push({from:start,names:cur});
+  return chunks.map(function(c,i){
+    return {text:(i===0?'$sm ':'$smp ')+c.names.join('$'),from:c.from+1,to:c.from+c.names.length};
+  });
+}
+function partInfo(i){
+  var q=PARTS[i];
+  return (PARTS.length>1?'Part '+(i+1)+' of '+PARTS.length+': characters '+q.from+' to '+q.to+', ':'')+q.text.length.toLocaleString('en-US')+' characters long.';
+}
+function renderParts(){
+  var more=$('so-more');more.textContent='';
+  soOut.value=PARTS.length?PARTS[0].text:'';
+  soCopy.disabled=!PARTS.length;
+  soCopy.textContent=PARTS.length>1?'Copy part 1 of '+PARTS.length:'Copy sort command';
+  $('so-info').textContent=PARTS.length?(PARTS.length>1?'Too long for one Discord message, so it is split into '+PARTS.length+' parts. Paste them in order. Each part after the first starts with the last character of the previous part. ':'')+partInfo(0):'';
+  PARTS.forEach(function(q,i){
+    if(!i)return;
+    var row=document.createElement('div');row.className='row';
+    var b=document.createElement('button');b.type='button';b.textContent='Copy part '+(i+1)+' of '+PARTS.length;
+    b.addEventListener('click',function(){copyText(q.text,function(){soCopied.textContent='Copied part '+(i+1)+' of '+PARTS.length+'.'})});
+    var sp=document.createElement('span');sp.className='status';sp.textContent=partInfo(i);
+    row.appendChild(b);row.appendChild(sp);
+    var ta=document.createElement('textarea');ta.readOnly=true;ta.value=q.text;ta.setAttribute('aria-label','Sort command part '+(i+1));
+    more.appendChild(row);more.appendChild(ta);
+  });
+}
 function renderSort(){
   [[zoneU,SO.unsorted],[zoneS,SO.sorted]].forEach(function(z){
     z[0].textContent='';
@@ -755,9 +799,8 @@ function renderSort(){
   });
   $('so-ucount').textContent='('+SO.unsorted.length+')';
   $('so-scount').textContent='('+SO.sorted.length+')';
-  var cmd=SO.sorted.length?'$smp '+SO.sorted.map(function(id){return ITEMS[id].name}).join('$'):'';
-  soOut.value=cmd;soCopy.disabled=!cmd;
-  soCopied.textContent=cmd.length>2000?'The command is over 2000 characters, too long for one Discord message.':'';
+  PARTS=buildParts();renderParts();
+  soCopied.textContent='';
   if(focusId){var f=document.querySelector('.card[data-id="'+focusId+'"]');if(f)f.focus();focusId=null}
 }
 
@@ -802,7 +845,7 @@ function sortZone(zn){
   saveSort();renderSort();
 }
 buildSecondary('unsorted');buildSecondary('sorted');
-document.querySelectorAll('.zsort').forEach(function(sel){
+document.querySelectorAll('.zsort[data-zone]').forEach(function(sel){
   sel.addEventListener('change',function(){if(sel.dataset.role==='p')buildSecondary(sel.dataset.zone);sortZone(sel.dataset.zone)});
 });
 
@@ -1009,8 +1052,8 @@ $('so-wipe').addEventListener('click',function(){
   });
 });
 soCopy.addEventListener('click',function(){
-  var t=soOut.value;
-  copyText(t,function(){soCopied.textContent='Copied.'+(t.length>2000?' It is over 2000 characters, too long for one Discord message.':'')});
+  var t=PARTS.length?PARTS[0].text:'';
+  copyText(t,function(){soCopied.textContent=PARTS.length>1?'Copied part 1 of '+PARTS.length+'.':'Copied.'});
 });
 
 $('so-listcmd').addEventListener('click',function(){copyText('$mmy+kz+mi-s',function(){$('so-listmsg').textContent='Copied $mmy+kz+mi-s'})});
@@ -1139,6 +1182,8 @@ function openEdit(id){
   f('name').focus();f('name').select();
 }
 
+try{if(localStorage.getItem('mudae-sorter-nitro')==='1')$('so-nitro').checked=true}catch(e){}
+$('so-nitro').addEventListener('change',function(){try{localStorage.setItem('mudae-sorter-nitro',$('so-nitro').checked?'1':'0')}catch(e){}renderSort()});
 restoreSort();
 renderSort();
 if(Object.keys(ITEMS).length)fetchImages();
