@@ -96,9 +96,16 @@ p.status{margin:0 0 16px}
 .ico{width:1.25em;height:1.25em;flex:none}
 main.wide{max-width:1800px}
 main.wide .top{max-width:828px;margin-left:auto;margin-right:auto}
-main.wide .top{position:static}
+main.wide .top{position:relative}
 main.wide .top::before{display:none}
 body{overflow-x:clip}
+.themesw{position:absolute;top:16px;right:0;display:flex;align-items:center;gap:8px;padding:4px 6px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;border-radius:8px}
+.themesw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.themesw .trk{position:relative;width:38px;height:22px;border-radius:11px;background:var(--line);transition:background .15s}
+.themesw .knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.themesw[aria-checked="true"] .trk{background:var(--accent)}
+.themesw[aria-checked="true"] .knob{transform:translateX(16px)}
+.zone{resize:vertical}
 .top::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--bg);z-index:-1}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
@@ -128,6 +135,7 @@ body{overflow-x:clip}
 <body>
 <main>
 <header class="top">
+<button type="button" id="themesw" class="themesw" role="switch" aria-checked="false" aria-label="Dark mode"><span class="trk"><span class="knob"></span></span><span>Dark mode</span></button>
 <h1>Mudae Assistant</h1>
 <div class="tabs" role="tablist" aria-label="Tools">
 <button type="button" class="tab" role="tab" id="t-fmt" aria-selected="true" aria-controls="tab-fmt">List formatter</button>
@@ -308,6 +316,10 @@ body{overflow-x:clip}
 </div>
 <p class="status">Drag a card to move it or change its position. To move several at once, Ctrl-click (Cmd on Mac) to pick individual cards, or click one and Shift-click another to pick everything between them, then drag any picked card. You can also double-click a card, or select cards and press Enter, to move them to the other area. In Sorted, select one card and use the left and right arrow keys to nudge it one place, or up and down to move it a row. Sorting from the drop-downs reorders that area right away, and the second drop-down breaks ties from the first. Moving cards by hand clears the drop-downs. Right-click a card to edit it, move it to the front or back, or delete it.</p>
 
+<div class="row">
+<button id="so-resetsz" type="button" class="ghost">Reset area sizes</button>
+<span class="status">Drag the bottom-right corner of an area to resize it.</span>
+</div>
 <div class="row">
 <label class="chk" for="so-nitro"><input type="checkbox" id="so-nitro"> Nitro (messages up to 4,000 characters instead of 2,000)</label>
 </div>
@@ -1181,6 +1193,52 @@ function openEdit(id){
   back.addEventListener('mousedown',function(e){if(e.target===back)close()});
   f('name').focus();f('name').select();
 }
+
+
+/* ---------- dark mode switch ---------- */
+(function(){
+  var sw=$('themesw'),root=document.documentElement,mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+  function isDark(){
+    var a=root.getAttribute('data-theme');
+    if(a==='dark')return true;if(a==='light')return false;
+    return !!(mq&&mq.matches);
+  }
+  function sync(){sw.setAttribute('aria-checked',isDark()?'true':'false')}
+  try{var t=localStorage.getItem('mudae-theme');if(t==='dark'||t==='light')root.setAttribute('data-theme',t)}catch(e){}
+  sw.addEventListener('click',function(){
+    var next=isDark()?'light':'dark';
+    root.setAttribute('data-theme',next);
+    try{localStorage.setItem('mudae-theme',next)}catch(e){}
+    sync();
+  });
+  if(mq&&mq.addEventListener)mq.addEventListener('change',sync);
+  sync();
+})();
+
+/* ---------- resizable areas ---------- */
+var HKEY='mudae-sorter-heights',zones=[zoneU,zoneS];
+function saveHeights(){
+  try{
+    var o={};zones.forEach(function(z){if(z.style.maxHeight==='none')o[z.dataset.zone]=z.style.height});
+    if(Object.keys(o).length)localStorage.setItem(HKEY,JSON.stringify(o));else localStorage.removeItem(HKEY);
+  }catch(e){}
+}
+var saveTimer=null;
+function onZoneStyle(z){
+  if(z.style.height&&z.style.maxHeight!=='none')z.style.maxHeight='none';
+  clearTimeout(saveTimer);saveTimer=setTimeout(saveHeights,400);
+}
+if(window.MutationObserver)zones.forEach(function(z){
+  new MutationObserver(function(){onZoneStyle(z)}).observe(z,{attributes:true,attributeFilter:['style']});
+});
+$('so-resetsz').addEventListener('click',function(){
+  zones.forEach(function(z){z.style.height='';z.style.maxHeight=''});
+  try{localStorage.removeItem(HKEY)}catch(e){}
+});
+try{
+  var hs=JSON.parse(localStorage.getItem(HKEY)||'null');
+  if(hs)zones.forEach(function(z){var h=hs[z.dataset.zone];if(typeof h==='string'&&/^\d+(\.\d+)?px$/.test(h)){z.style.maxHeight='none';z.style.height=h}});
+}catch(e){}
 
 try{if(localStorage.getItem('mudae-sorter-nitro')==='1')$('so-nitro').checked=true}catch(e){}
 $('so-nitro').addEventListener('change',function(){try{localStorage.setItem('mudae-sorter-nitro',$('so-nitro').checked?'1':'0')}catch(e){}renderSort()});
