@@ -538,7 +538,7 @@ show('t-fmt');
 
 var EMOJI=/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️⃣]/gu;
 function base(raw){
-  var s=raw.replace(EMOJI,'').replace(/[*`]/g,'').trim();
+  var s=raw.replace(EMOJI,'').replace(/(^|\s):[A-Za-z0-9_+\-]+:(?=\s|$)/g,' ').replace(/[*`]/g,'').trim();
   s=s.replace(/^[•▪◦>\s]+/,'').replace(/^-\s+/,'');
   s=s.replace(/^\d+\s*[-–.):]\s*/,'');
   return stripPct(s.replace(/\s+/g,' ').trim());
