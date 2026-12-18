@@ -215,7 +215,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="tabs" role="tablist" aria-label="Tools">
 <button type="button" class="tab" role="tab" id="t-fmt" aria-selected="true" aria-controls="tab-fmt">List formatter</button>
 <button type="button" class="tab" role="tab" id="t-wish" aria-selected="false" aria-controls="tab-wish">Wishlist check</button>
-<button type="button" class="tab" role="tab" id="t-links" aria-selected="false" aria-controls="tab-links">Mudae links</button>
+<button type="button" class="tab" role="tab" id="t-links" aria-selected="false" aria-controls="tab-links">Image Picker</button>
 <button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Character Upgrades</button>
 <button type="button" class="tab" role="tab" id="t-sort" aria-selected="false" aria-controls="tab-sort">Sorter</button>
 <button type="button" class="tab" role="tab" id="t-trade" aria-selected="false" aria-controls="tab-trade">Trades</button>
@@ -295,7 +295,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 </section>
 
 <section id="tab-links" role="tabpanel" aria-labelledby="t-links" hidden>
-<p class="sub">Paste a list of characters. Each one becomes a link to its page on mudae.net.</p>
+<p class="sub">Paste a list of characters. Click one to see its images from mudae.net and pick the one you want.</p>
 <label for="lk-in">Character list</label>
 <textarea id="lk-in" placeholder="60 - Shizuka (QB) ~ Series title"></textarea>
 <div class="row">
@@ -711,6 +711,22 @@ function galleryFor(name){
     return (GCACHE[name]={list:list,page:o.url});
   },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
 }
+var PFQ=[],PFBusy=false;
+function prefetchRow(li,withImgs){
+  if(!li||!li.dataset||!li.dataset.name)return;
+  PFQ.push({name:li.dataset.name,imgs:withImgs});pumpPrefetch();
+}
+function pumpPrefetch(){
+  if(PFBusy||!PFQ.length)return;
+  PFBusy=true;var j=PFQ.shift();
+  galleryFor(j.name).then(function(g){
+    if(j.imgs)g.list.slice(0,30).forEach(function(u){var im=new Image();im.referrerPolicy='no-referrer';im.src=u});
+  }).catch(function(){}).then(function(){PFBusy=false;setTimeout(pumpPrefetch,150)});
+}
+function prefetchAhead(li){
+  var a=li.nextElementSibling,b=a&&a.nextElementSibling;
+  prefetchRow(a,true);prefetchRow(b,false);
+}
 function openPick(li,list,start){
   var name=li.dataset.name,idx=start,PK='mudae-links-removepick';
   var back=document.createElement('div');back.className='mback';
@@ -787,6 +803,7 @@ function openRow(li){
   ctl.appendChild(btn);ctl.appendChild(lb);li.appendChild(ctl);li.classList.add('open');
   btn.focus();
   showGallery(li);
+  prefetchAhead(li);
   function go(){var nm=li.dataset.name;removeRow(li);lkStatus.textContent='Removed '+nm+'. '+(lkUrls.length?lkUrls.length+' left.':'All characters done.')}
   btn.addEventListener('click',go);
   lb.addEventListener('click',function(){
@@ -822,6 +839,7 @@ function makeLinks(){
     li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl,.lk-gal'))openRow(li)});
     lkOut.appendChild(li);lkUrls.push(u);
   });
+  if(lkOut.firstElementChild){prefetchRow(lkOut.firstElementChild,true);prefetchRow(lkOut.firstElementChild.nextElementSibling,false)}
   lkStatus.textContent=names.length+(names.length===1?' link':' links')+' ready. Each opens in the same tab. Click a character to see its images and pick one for a $c command.';
 }
 $('lk-go').addEventListener('click',makeLinks);
