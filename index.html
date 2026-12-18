@@ -164,11 +164,19 @@ body{overflow-x:clip}
 .mdlg .mrow{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .dropmark{width:4px;margin:0 -6px;align-self:stretch;min-height:198px;flex:none;background:var(--accent);border-radius:2px}
 
-.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;grid-template-areas:"mh th" "mz tz" "oh toh" "oz toz" "of tof"}
-.tgrid .tzone{min-height:216px;max-height:min(480px,55vh);margin-bottom:10px}
+.tgrid{--tlc:1fr;--trc:1fr;display:grid;grid-template-columns:minmax(0,var(--tlc)) 20px minmax(0,var(--trc));grid-template-areas:"mh dv th" "mz dv tz" "rd rd rd" "oh dv2 toh" "oz dv2 toz" "of dv2 tof"}
+.tgrid .tzone{height:360px;min-height:100px;max-height:none;margin-bottom:0}
+.tgrid .a-oz,.tgrid .a-toz{height:270px}
+.a-dv{grid-area:dv}.a-dv2{grid-area:dv2}.a-rd{grid-area:rd}
+.rdivider{position:relative;height:18px;cursor:row-resize;touch-action:none;border-radius:6px}
+.rdivider::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--line);transition:background .15s}
+.rdivider:hover::before,.rdivider:focus-visible::before,.dragging-rdiv .rdivider::before{background:var(--accent)}
+.rdivider:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+body.dragging-rdiv{cursor:row-resize;user-select:none}
+.tgrid .zh .clrbtn{margin-left:auto;padding:5px 10px;font-size:.85rem}
 .tgrid .zh{align-self:end}
 .a-mh{grid-area:mh}.a-th{grid-area:th}.a-mz{grid-area:mz}.a-tz{grid-area:tz}.a-oh{grid-area:oh}.a-toh{grid-area:toh}.a-oz{grid-area:oz}.a-toz{grid-area:toz}.a-of{grid-area:of}.a-tof{grid-area:tof}
-@media (max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"mh" "mz" "oh" "oz" "of" "th" "tz" "toh" "toz" "tof"}}
+@media (max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"mh" "mz" "oh" "oz" "of" "th" "tz" "toh" "toz" "tof"}.tgrid .divider,.tgrid .rdivider{display:none}.tgrid .tzone{margin-bottom:10px}}
 .tfoot{margin:0 0 18px}
 .tfoot .kaln{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .tfoot .kaln label{margin:0;font-weight:600}
@@ -408,16 +416,19 @@ body{overflow-x:clip}
 <div class="tgrid">
 <div class="zh a-mh" id="tr-h-mine"></div>
 <div class="zone tzone a-mz" id="tr-mine" data-pane="mine" data-empty="Your Sorter list is empty. Load characters in the Sorter tab." role="group" aria-label="Your characters"></div>
+<div class="divider tdiv a-dv" id="tr-dv" role="separator" aria-orientation="vertical" aria-label="Resize your characters and their characters" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
 <div class="zh a-th" id="tr-h-theirs"></div>
 <div class="zone tzone a-tz" id="tr-theirs" data-pane="theirs" data-empty="Paste their list above and click Load their list." role="group" aria-label="Their characters"></div>
-<div class="zh a-oh"><h2 class="wh">You're offering <span id="tr-cnt-moffer"></span></h2></div>
+<div class="rdivider a-rd" id="tr-rd" role="separator" aria-orientation="horizontal" aria-label="Resize the height of the top areas" tabindex="0" title="Drag to change the height of the top areas. Double-click to reset."></div>
+<div class="zh a-oh"><h2 class="wh">You're offering <span id="tr-cnt-moffer"></span></h2><button type="button" class="ghost clrbtn" id="tr-clr-moffer">Clear characters</button></div>
+<div class="divider tdiv a-dv2" id="tr-dv2" role="separator" aria-orientation="vertical" aria-label="Resize your offer and their offer" aria-valuemin="20" aria-valuemax="80" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
 <div class="zone tzone a-oz" id="tr-moffer" data-pane="moffer" data-empty="Double-click or drag your characters here" role="group" aria-label="Characters you are offering"></div>
 <div class="tfoot a-of">
 <div class="kaln"><label for="tr-mka">Extra ka you add</label><input class="kain" id="tr-mka" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
 <label for="tr-mcmd">Your command</label><textarea id="tr-mcmd" readonly></textarea>
 <div class="cmdln"><button type="button" class="ghost" id="tr-mcopy">Copy your command</button><span class="status" id="tr-mnote" role="status"></span></div>
 </div>
-<div class="zh a-toh"><h2 class="wh">They're offering <span id="tr-cnt-toffer"></span></h2></div>
+<div class="zh a-toh"><h2 class="wh">They're offering <span id="tr-cnt-toffer"></span></h2><button type="button" class="ghost clrbtn" id="tr-clr-toffer">Clear characters</button></div>
 <div class="zone tzone a-toz" id="tr-toffer" data-pane="toffer" data-empty="Double-click or drag their characters here" role="group" aria-label="Characters they are offering"></div>
 <div class="tfoot a-tof">
 <div class="kaln"><label for="tr-tka">Extra ka they add</label><input class="kain" id="tr-tka" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
@@ -427,8 +438,8 @@ body{overflow-x:clip}
 </div>
 <h2 class="wh">Trade totals</h2>
 <table class="ttot" id="tr-tot"></table>
-<div class="row"><button id="tr-clroff" type="button" class="ghost">Clear both offers</button><span class="status" id="tr-msg" role="status"></span></div>
-<p class="status">Click a card to pick it. Ctrl-click (Cmd on Mac) picks several, or click one and Shift-click another to pick everything between. Drag, double-click, or press Enter to move the picked cards to or from the offer. The filters only change what you see in the top areas.</p>
+<div class="row"><button id="tr-clroff" type="button" class="ghost">Clear both offers</button><button id="tr-resetsz" type="button" class="ghost">Reset area sizes</button><span class="status" id="tr-msg" role="status"></span></div>
+<p class="status">Click a card to pick it. Ctrl-click (Cmd on Mac) picks several, or click one and Shift-click another to pick everything between. Drag, double-click, or press Enter to move the picked cards to or from the offer. The filters only change what you see in the top areas. Drag the bars between the areas to resize them, or drag the corner of an area to change its height (the two areas in a row stay the same height).</p>
 </section>
 
 
@@ -1745,7 +1756,14 @@ function tVisible(pane){
   return ids;
 }
 function tSelHas(pane,id){return TSEL.pane===pane&&TSEL.ids.indexOf(id)>-1}
-function tSync(){document.querySelectorAll('#tab-trade .card').forEach(function(c){c.classList.toggle('sel',tSelHas(c.dataset.pane,c.dataset.id))})}
+function tClrLabels(){
+  ['moffer','toffer'].forEach(function(pane){
+    var b=$('tr-clr-'+pane),n=(TSEL.pane===pane)?TSEL.ids.length:0,total=tAll(pane).length;
+    b.textContent=n>1?'Clear '+n+' selected':n===1?'Clear selected':'Clear characters';
+    b.disabled=total===0;
+  });
+}
+function tSync(){document.querySelectorAll('#tab-trade .card').forEach(function(c){c.classList.toggle('sel',tSelHas(c.dataset.pane,c.dataset.id))});tClrLabels()}
 function renderTPane(pane){
   var z=$(TPANES[pane].zone),all=tAll(pane),vis=tVisible(pane);
   z.textContent='';
@@ -1799,7 +1817,7 @@ function renderTrades(){
   buildTCat();
   TR.mOffer=TR.mOffer.filter(function(id){return ITEMS[id]});
   ['mine','moffer','theirs','toffer'].forEach(renderTPane);
-  renderTSummary();
+  renderTSummary();tClrLabels();
   var a=$('tr-mka'),b=$('tr-tka');
   if(document.activeElement!==a)a.value=TR.mKa?String(TR.mKa):'';
   if(document.activeElement!==b)b.value=TR.tKa?String(TR.tKa):'';
@@ -1836,7 +1854,7 @@ function buildTBar(pane){
   if(pane==='mine')lbl('Category',sel('tr-f-cat-mine','Category filter',[['all','All']],'cat'));
   buildTSecondary(pane);
 }
-function tMove(ids,from){
+function tMove(ids,from,verb){
   var to=TPANES[from].partner,order=tVisible(from);
   ids=ids.filter(function(id){return order.indexOf(id)>-1}).sort(function(a,b){return order.indexOf(a)-order.indexOf(b)});
   if(!ids.length)return;
@@ -1847,7 +1865,7 @@ function tMove(ids,from){
   TSEL={ids:[],pane:null,anchor:null};
   tSave();renderTrades();
   var where=(to==='moffer')?'your offer':(to==='toffer')?'their offer':(to==='mine')?'your characters':'their characters';
-  trMsg.textContent='Moved '+ids.length+(ids.length===1?' character':' characters')+' to '+where+'.';
+  trMsg.textContent=verb==='clear'?'Cleared '+ids.length+(ids.length===1?' character':' characters')+' from '+(from==='moffer'?'your':'their')+' offer.':'Moved '+ids.length+(ids.length===1?' character':' characters')+' to '+where+'.';
 }
 Object.keys(TPANES).forEach(function(pane){
   var z=$(TPANES[pane].zone);
@@ -1943,6 +1961,82 @@ tArm($('tr-clroff'),function(){
   TR.mOffer=[];TR.tOffer=[];TR.mKa=0;TR.tKa=0;TSEL={ids:[],pane:null,anchor:null};
   tSave();renderTrades();trMsg.textContent='Both offers cleared.';
 });
+['moffer','toffer'].forEach(function(pane){
+  $('tr-clr-'+pane).addEventListener('click',function(){
+    var ids=(TSEL.pane===pane&&TSEL.ids.length)?TSEL.ids.slice():tAll(pane);
+    tMove(ids,pane,'clear');
+  });
+});
+/* resizing */
+var TSPK='mudae-trades-split',THK='mudae-trades-heights',tgrid=document.querySelector('.tgrid'),tSplit=50;
+var tDivs=[$('tr-dv'),$('tr-dv2')];
+function setTSplit(pct,save){
+  tSplit=Math.max(20,Math.min(80,pct));
+  tgrid.style.setProperty('--tlc',tSplit+'fr');tgrid.style.setProperty('--trc',(100-tSplit)+'fr');
+  tDivs.forEach(function(d){d.setAttribute('aria-valuenow',String(Math.round(tSplit)))});
+  if(save){try{if(Math.round(tSplit)===50)localStorage.removeItem(TSPK);else localStorage.setItem(TSPK,String(Math.round(tSplit*10)/10))}catch(e){}}
+}
+tDivs.forEach(function(dv){
+  dv.addEventListener('pointerdown',function(e){e.preventDefault();try{dv.setPointerCapture(e.pointerId)}catch(x){}document.body.classList.add('dragging-div');dv.dataset.drag='1'});
+  dv.addEventListener('pointermove',function(e){
+    if(!dv.dataset.drag)return;
+    var r=tgrid.getBoundingClientRect(),w=r.width-20;if(w<=0)return;
+    setTSplit((e.clientX-r.left-10)/w*100,false);
+  });
+  function end(){if(!dv.dataset.drag)return;delete dv.dataset.drag;document.body.classList.remove('dragging-div');setTSplit(tSplit,true)}
+  dv.addEventListener('pointerup',end);dv.addEventListener('pointercancel',end);
+  dv.addEventListener('dblclick',function(){setTSplit(50,true)});
+  dv.addEventListener('keydown',function(e){
+    var step=e.shiftKey?10:2;
+    if(e.key==='ArrowLeft'){e.preventDefault();setTSplit(tSplit-step,true)}
+    else if(e.key==='ArrowRight'){e.preventDefault();setTSplit(tSplit+step,true)}
+    else if(e.key==='Home'||e.key==='Enter'){e.preventDefault();setTSplit(50,true)}
+  });
+});
+var tTop=[$('tr-mine'),$('tr-theirs')],tBot=[$('tr-moffer'),$('tr-toffer')],tHTimer=null;
+function setRowH(zs,h){zs.forEach(function(z){z.style.maxHeight='none';z.style.height=h+'px'})}
+function saveTH(){
+  try{
+    var o={};
+    if(tTop[0].style.maxHeight==='none')o.top=tTop[0].style.height;
+    if(tBot[0].style.maxHeight==='none')o.bottom=tBot[0].style.height;
+    if(Object.keys(o).length)localStorage.setItem(THK,JSON.stringify(o));else localStorage.removeItem(THK);
+  }catch(e){}
+}
+function onTStyle(z,row){
+  if(z.style.height&&z.style.maxHeight!=='none')z.style.maxHeight='none';
+  if(z.style.height)row.forEach(function(o){if(o!==z&&(o.style.height!==z.style.height||o.style.maxHeight!=='none')){o.style.maxHeight='none';o.style.height=z.style.height}});
+  clearTimeout(tHTimer);tHTimer=setTimeout(saveTH,400);
+}
+if(window.MutationObserver)[tTop,tBot].forEach(function(row){row.forEach(function(z){
+  new MutationObserver(function(){onTStyle(z,row)}).observe(z,{attributes:true,attributeFilter:['style']});
+})});
+var rdv=$('tr-rd'),rdStart=null;
+rdv.addEventListener('pointerdown',function(e){e.preventDefault();try{rdv.setPointerCapture(e.pointerId)}catch(x){}rdStart={y:e.clientY,h:tTop[0].getBoundingClientRect().height};document.body.classList.add('dragging-rdiv')});
+rdv.addEventListener('pointermove',function(e){if(!rdStart)return;setRowH(tTop,Math.max(120,Math.min(2400,Math.round(rdStart.h+e.clientY-rdStart.y))))});
+function rdEnd(){if(!rdStart)return;rdStart=null;document.body.classList.remove('dragging-rdiv');saveTH()}
+rdv.addEventListener('pointerup',rdEnd);rdv.addEventListener('pointercancel',rdEnd);
+function resetTopH(){tTop.forEach(function(z){z.style.height='';z.style.maxHeight=''});saveTH()}
+rdv.addEventListener('dblclick',resetTopH);
+rdv.addEventListener('keydown',function(e){
+  var step=e.shiftKey?96:24,h=tTop[0].getBoundingClientRect().height;
+  if(e.key==='ArrowUp'){e.preventDefault();setRowH(tTop,Math.max(120,Math.round(h-step)));saveTH()}
+  else if(e.key==='ArrowDown'){e.preventDefault();setRowH(tTop,Math.min(2400,Math.round(h+step)));saveTH()}
+  else if(e.key==='Home'||e.key==='Enter'){e.preventDefault();resetTopH()}
+});
+$('tr-resetsz').addEventListener('click',function(){
+  tTop.concat(tBot).forEach(function(z){z.style.height='';z.style.maxHeight=''});
+  setTSplit(50,true);try{localStorage.removeItem(THK)}catch(e){}
+  trMsg.textContent='Area sizes reset.';
+});
+try{var tsp=parseFloat(localStorage.getItem(TSPK));if(tsp>=20&&tsp<=80)setTSplit(tsp,false)}catch(e){}
+try{
+  var ths=JSON.parse(localStorage.getItem(THK)||'null');
+  if(ths){
+    if(typeof ths.top==='string'&&/^\d+(\.\d+)?px$/.test(ths.top))setRowH(tTop,parseFloat(ths.top));
+    if(typeof ths.bottom==='string'&&/^\d+(\.\d+)?px$/.test(ths.bottom))setRowH(tBot,parseFloat(ths.bottom));
+  }
+}catch(e){}
 buildTBar('mine');buildTBar('theirs');
 tRestore();
 
