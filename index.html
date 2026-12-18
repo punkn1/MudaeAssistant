@@ -541,12 +541,13 @@ function base(raw){
   var s=raw.replace(EMOJI,'').replace(/[*`]/g,'').trim();
   s=s.replace(/^[•▪◦>\s]+/,'').replace(/^-\s+/,'');
   s=s.replace(/^\d+\s*[-–.):]\s*/,'');
-  return s.replace(/\s+/g,' ').trim();
+  return stripPct(s.replace(/\s+/g,' ').trim());
 }
+function stripPct(s){return s.replace(/\s*\+\s*\d+(?:[.,]\d+)?\s*%\s*$/,'').trim()}
 function nameOnly(raw){
   var s=base(raw),i=s.indexOf('~');
   s=i>-1?s.slice(0,i):s.replace(/\s+\$\w+.*$/,'');
-  return s.trim();
+  return stripPct(s.trim());
 }
 function norm(s){return s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim()}
 function cands(line){
