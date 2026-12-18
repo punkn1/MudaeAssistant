@@ -65,6 +65,9 @@ p.status{margin:0 0 16px}
 .lk-gal .lk-gr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .lk-gal .lk-gr a{display:block;border-radius:8px;overflow:hidden;background:var(--ghost);line-height:0;aspect-ratio:3/4}
 .lk-gal .lk-gr img{width:100%;height:100%;object-fit:cover;display:block}
+.lk-gal .lk-gt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.lk-gal .lk-gt button{padding:5px 10px;font-size:.85rem}
+.lk-gal pre.lk-gd{margin:8px 0 0;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:.8rem;white-space:pre-wrap;word-break:break-all;user-select:text;cursor:text}
 @media (max-width:560px){.lk-gal .lk-gr{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .pkdlg{max-width:560px;max-height:96vh;overflow:auto}
 .pkdlg .pkimg{display:flex;justify-content:center;background:var(--ghost);border-radius:8px;min-height:120px}
@@ -696,20 +699,51 @@ var GCACHE={};
 function galleryFor(name){
   if(GCACHE[name])return Promise.resolve(GCACHE[name]);
   var ctrl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctrl)ctrl.abort()},20000);
-  return fetch(urlFor(name),{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl?ctrl.signal:undefined}).then(function(r){
+  function go(cred){return fetch(urlFor(name),{credentials:cred,referrerPolicy:'no-referrer',signal:ctrl?ctrl.signal:undefined})}
+  return go('include').catch(function(e){if(e&&e.name==='AbortError')throw e;return go('omit')}).then(function(r){
     if(!r.ok)throw new Error('Mudae answered with status '+r.status+'.');
     return r.text().then(function(html){return {html:html,url:r.url}});
   }).then(function(o){
     clearTimeout(t);
     var idm=/\/character\/(\d+)(?:\/|$)/.exec(o.url),cid=idm?idm[1]:null;
-    var txt=o.html.replace(/\\\//g,'/'),re=/(?:https?:\/\/(?:www\.)?mudae\.net)?\/uploads\/(\d+)\/[A-Za-z0-9~._%\-]+?\.(?:png|jpe?g|gif|webp)/gi,m,seen={},list=[];
+    var txt=o.html.replace(/\\\//g,'/'),re=/(?:https?:\/\/(?:www\.)?mudae\.net)?\/uploads\/(\d+)\/[A-Za-z0-9~._%\-]+?\.(?:png|jpe?g|gif|webp)/gi,m,seen={},all=[],list=[];
     while((m=re.exec(txt))){
-      if(cid&&m[1]!==cid)continue;
       var u=m[0].charAt(0)==='/'?'https://mudae.net'+m[0]:m[0].replace(/^http:/i,'https:');
-      if(!seen[u]){seen[u]=1;list.push(u)}
+      if(seen[u])continue;seen[u]=1;
+      all.push({u:u,id:m[1]});
+      if(!cid||m[1]===cid)list.push(u);
     }
-    return (GCACHE[name]={list:list,page:o.url});
+    var other=[],oseen={},re2=/https?:\/\/[^\s"'<>)\\]+?\.(?:png|jpe?g|gif|webp)(?:\?[^\s"'<>)\\]*)?/gi,m2;
+    while((m2=re2.exec(txt))&&other.length<8){
+      if(/\/uploads\/\d+\//i.test(m2[0])||oseen[m2[0]])continue;oseen[m2[0]]=1;other.push(m2[0]);
+    }
+    var tags=(txt.match(/<img\b/gi)||[]).length,snips=[],hints=[],hseen={};
+    if(cid){
+      var re3=new RegExp(cid,'g'),m3;
+      while((m3=re3.exec(txt))&&snips.length<8){snips.push(txt.slice(Math.max(0,m3.index-70),m3.index+cid.length+70).replace(/\s+/g,' '))}
+    }
+    var re4=/["'`(](\/(?:api|ajax|gallery|images?|img|get|char)[A-Za-z0-9_\/.?=&%~-]*)/gi,m4;
+    while((m4=re4.exec(txt))&&hints.length<10){if(!hseen[m4[1]]){hseen[m4[1]]=1;hints.push(m4[1])}}
+    var fetches=(txt.match(/\b(?:fetch|XMLHttpRequest|axios|\$\.(?:ajax|get|post))\b/g)||[]).length;
+    return (GCACHE[name]={list:list,all:all,cid:cid,page:o.url,len:o.html.length,imgTags:tags,other:other,adult:/id=["']adult-warning["']/i.test(txt),snips:snips,hints:hints,fetches:fetches});
   },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
+}
+function galDetails(g,want){
+  var ids={};g.all.forEach(function(x){ids[x.id]=(ids[x.id]||0)+1});
+  var L=[];
+  L.push('Page address after redirect: '+g.page);
+  L.push('Character ID read from that address: '+(g.cid||'none found (so no filtering was done)'));
+  L.push('Adult-content warning on the page: '+(g.adult?'yes':'no'));
+  L.push('Page size: '+g.len.toLocaleString('en-US')+' characters, '+g.imgTags+' <img> tags');
+  L.push('Image links found in /uploads/ folders: '+g.all.length+' in total');
+  Object.keys(ids).forEach(function(k){L.push('   folder '+k+': '+ids[k]+(k===g.cid?' (this character\u2019s folder)':''))});
+  L.push('Shown by default (this character\u2019s folder): '+g.list.length);
+  if(want!==null)L.push('Your pasted list says: '+want);
+  if(g.other.length){L.push('Other image-like links outside /uploads/:');g.other.forEach(function(x){L.push('   '+x)})}
+  L.push('Script calls in the page (fetch, XHR, ajax): '+g.fetches);
+  if(g.hints.length){L.push('Address-like strings that may be a data source:');g.hints.forEach(function(x){L.push('   '+x)})}
+  if(g.snips.length){L.push('Where the character ID appears in the page:');g.snips.forEach(function(x){L.push('   \u2026'+x+'\u2026')})}
+  return L.join('\n');
 }
 var PFQ=[],PFBusy=false;
 function prefetchRow(li,withImgs){
@@ -774,24 +808,44 @@ function showGallery(li){
   var name=li.dataset.name,box=document.createElement('div');box.className='lk-gal';
   var msg=document.createElement('p');msg.className='lk-gm';msg.setAttribute('role','status');msg.textContent='Loading images\u2026';
   box.appendChild(msg);li.appendChild(box);
+  function linkTo(){var a=document.createElement('a');a.href=li.dataset.url;a.target='mudae-view';a.rel='noopener';a.textContent='Open the page';return a}
   galleryFor(name).then(function(g){
     if(!box.isConnected)return;
-    var want=li.dataset.imgs?parseInt(li.dataset.imgs,10):null;
-    if(!g.list.length){msg.textContent='No images were found on the Mudae page. ';var a=document.createElement('a');a.href=li.dataset.url;a.target='mudae-view';a.rel='noopener';a.textContent='Open the page';msg.appendChild(a);return}
-    msg.textContent='Found '+g.list.length+(g.list.length===1?' image':' images')+(want!==null&&want!==g.list.length?' (your list says '+want+')':'')+'. Click one to enlarge it and pick it.';
-    var row=document.createElement('div');row.className='lk-gr';
-    g.list.forEach(function(u,i){
-      var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Open image '+(i+1)+' of '+g.list.length+' for '+name);
-      var im=document.createElement('img');im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.src=u;
-      im.onerror=function(){a.remove()};
-      a.addEventListener('click',function(e){e.preventDefault();openPick(li,g.list,i)});
-      a.appendChild(im);row.appendChild(a);
-    });
-    box.appendChild(row);
+    var want=li.dataset.imgs?parseInt(li.dataset.imgs,10):null,useAll=false;
+    var row=null,tools=document.createElement('div');tools.className='lk-gt';
+    var pre=document.createElement('pre');pre.className='lk-gd';pre.hidden=true;pre.textContent=galDetails(g,want);
+    var bd=document.createElement('button');bd.type='button';bd.className='ghost';bd.textContent='Details';bd.setAttribute('aria-expanded','false');
+    bd.addEventListener('click',function(){pre.hidden=!pre.hidden;bd.setAttribute('aria-expanded',pre.hidden?'false':'true')});
+    var bo=null;
+    function render(){
+      var list=useAll?g.all.map(function(x){return x.u}):g.list;
+      msg.textContent='';
+      if(!list.length){msg.appendChild(document.createTextNode('No images were found on the Mudae page. '));msg.appendChild(linkTo())}
+      else msg.textContent='Found '+list.length+(list.length===1?' image':' images')+(want!==null&&want!==list.length?' (your list says '+want+')':'')+(useAll?', including other folders':'')+'. Click one to enlarge it and pick it.'+(g.adult&&want!==null&&want>list.length?' This character has an adult-content warning, and Mudae leaves out the other images until it is accepted on its site, so they cannot be read from here.':'');
+      if(row)row.remove();
+      row=document.createElement('div');row.className='lk-gr';
+      list.forEach(function(u,i){
+        var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Open image '+(i+1)+' of '+list.length+' for '+name);
+        var im=document.createElement('img');im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.src=u;
+        im.onerror=function(){a.remove()};
+        a.addEventListener('click',function(e){e.preventDefault();openPick(li,list,i)});
+        a.appendChild(im);row.appendChild(a);
+      });
+      box.insertBefore(row,tools);
+      if(bo)bo.textContent=useAll?'Only this character\u2019s folder':'Also show images from other folders ('+(g.all.length-g.list.length)+' more)';
+    }
+    if(g.all.length>g.list.length){
+      bo=document.createElement('button');bo.type='button';bo.className='ghost';
+      bo.addEventListener('click',function(){useAll=!useAll;render()});
+      tools.appendChild(bo);
+    }
+    tools.appendChild(bd);
+    box.appendChild(tools);box.appendChild(pre);
+    render();
   },function(e){
     if(!box.isConnected)return;
     msg.textContent='Could not load the images ('+(e&&e.message?e.message:'network error')+'). ';
-    var a=document.createElement('a');a.href=li.dataset.url;a.target='mudae-view';a.rel='noopener';a.textContent='Open the page';msg.appendChild(a);
+    msg.appendChild(linkTo());
   });
 }
 function openRow(li){
