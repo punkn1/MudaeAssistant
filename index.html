@@ -63,9 +63,9 @@ p.status{margin:0 0 16px}
 .lk-ctl{display:inline-flex;gap:8px;align-items:center}
 .lk-gal{flex-basis:100%;cursor:default}
 .lk-gal .lk-gm{color:var(--muted);font-size:.9rem;margin:0 0 8px}
-.lk-gal .lk-gr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-height:92vh;min-height:90px;resize:vertical;overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-.lk-gal .lk-gr a{display:block;border-radius:8px;overflow:hidden;background:var(--ghost);line-height:0;aspect-ratio:3/4}
-.lk-gal .lk-gr img{width:100%;height:100%;object-fit:cover;display:block}
+.lk-gal .lk-gr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;grid-auto-rows:max-content;align-content:start;max-height:92vh;min-height:90px;resize:vertical;overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.lk-gal .lk-gr a{display:block;position:relative;border-radius:8px;overflow:hidden;background:var(--ghost);line-height:0;aspect-ratio:3/4;width:100%}
+.lk-gal .lk-gr img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block}
 .lk-gal .lk-gt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .lk-gal .lk-gt button{padding:5px 10px;font-size:.85rem}
 .lk-gal pre.lk-gd{margin:8px 0 0;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:.8rem;white-space:pre-wrap;word-break:break-all;user-select:text;cursor:text}
