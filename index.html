@@ -60,6 +60,12 @@ p.status{margin:0 0 16px}
 .links li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer}
 .links li.open{background:var(--bg)}
 .lk-ctl{display:inline-flex;gap:8px;align-items:center}
+.lk-gal{flex-basis:100%;cursor:default}
+.lk-gal .lk-gm{color:var(--muted);font-size:.9rem;margin:0 0 8px}
+.lk-gal .lk-gr{display:flex;flex-wrap:wrap;gap:8px}
+.lk-gal .lk-gr a{display:block;border-radius:8px;overflow:hidden;background:var(--ghost);line-height:0}
+.lk-gal .lk-gr img{height:170px;width:auto;min-width:80px;max-width:240px;object-fit:cover;display:block}
+.lk-gal .lk-gr a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lk-num{width:5rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
 .lk-num:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lk-ctl button{padding:6px 10px}
@@ -671,13 +677,55 @@ function copyText(t,done){
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
 }
 function closeRows(){
-  lkOut.querySelectorAll('.lk-ctl').forEach(function(c){c.remove()});
+  lkOut.querySelectorAll('.lk-ctl,.lk-gal').forEach(function(c){c.remove()});
   lkOut.querySelectorAll('li.open').forEach(function(l){l.classList.remove('open')});
 }
 function removeRow(li){
   var i=lkUrls.indexOf(li.dataset.url);
   if(i>-1)lkUrls.splice(i,1);
   li.remove();
+}
+var GCACHE={};
+function galleryFor(name){
+  if(GCACHE[name])return Promise.resolve(GCACHE[name]);
+  var ctrl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctrl)ctrl.abort()},20000);
+  return fetch(urlFor(name),{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl?ctrl.signal:undefined}).then(function(r){
+    if(!r.ok)throw new Error('Mudae answered with status '+r.status+'.');
+    return r.text().then(function(html){return {html:html,url:r.url}});
+  }).then(function(o){
+    clearTimeout(t);
+    var idm=/\/character\/(\d+)(?:\/|$)/.exec(o.url),cid=idm?idm[1]:null;
+    var txt=o.html.replace(/\\\//g,'/'),re=/(?:https?:\/\/(?:www\.)?mudae\.net)?\/uploads\/(\d+)\/[A-Za-z0-9~._%\-]+?\.(?:png|jpe?g|gif|webp)/gi,m,seen={},list=[];
+    while((m=re.exec(txt))){
+      if(cid&&m[1]!==cid)continue;
+      var u=m[0].charAt(0)==='/'?'https://mudae.net'+m[0]:m[0].replace(/^http:/i,'https:');
+      if(!seen[u]){seen[u]=1;list.push(u)}
+    }
+    return (GCACHE[name]={list:list,page:o.url});
+  },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
+}
+function showGallery(li){
+  var name=li.dataset.name,box=document.createElement('div');box.className='lk-gal';
+  var msg=document.createElement('p');msg.className='lk-gm';msg.setAttribute('role','status');msg.textContent='Loading images\u2026';
+  box.appendChild(msg);li.appendChild(box);
+  galleryFor(name).then(function(g){
+    if(!box.isConnected)return;
+    var want=li.dataset.imgs?parseInt(li.dataset.imgs,10):null;
+    if(!g.list.length){msg.textContent='No images were found on the Mudae page. ';var a=document.createElement('a');a.href=li.dataset.url;a.target='mudae-view';a.rel='noopener';a.textContent='Open the page';msg.appendChild(a);return}
+    msg.textContent='Found '+g.list.length+(g.list.length===1?' image':' images')+(want!==null&&want!==g.list.length?' (your list says '+want+')':'')+'. Click one to open it full size.';
+    var row=document.createElement('div');row.className='lk-gr';
+    g.list.forEach(function(u,i){
+      var a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','Open image '+(i+1)+' of '+g.list.length+' for '+name);
+      var im=document.createElement('img');im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.src=u;
+      im.onerror=function(){a.remove()};
+      a.appendChild(im);row.appendChild(a);
+    });
+    box.appendChild(row);
+  },function(e){
+    if(!box.isConnected)return;
+    msg.textContent='Could not load the images ('+(e&&e.message?e.message:'network error')+'). ';
+    var a=document.createElement('a');a.href=li.dataset.url;a.target='mudae-view';a.rel='noopener';a.textContent='Open the page';msg.appendChild(a);
+  });
 }
 function openRow(li){
   if(li.classList.contains('open')){li.querySelector('input,.lk-ctl button').focus();return}
@@ -688,6 +736,7 @@ function openRow(li){
   var lb=document.createElement('button');lb.type='button';lb.className='ghost';lb.textContent='Add to Likelist';
   if(!single)ctl.appendChild(inp);ctl.appendChild(btn);ctl.appendChild(lb);li.appendChild(ctl);li.classList.add('open');
   (single?btn:inp).focus();
+  showGallery(li);
   function go(){
     if(single){var nm=li.dataset.name;removeRow(li);lkStatus.textContent='Removed '+nm+'. '+(lkUrls.length?lkUrls.length+' left.':'All characters done.');return}
     var v=inp.value.trim();
@@ -728,8 +777,8 @@ function makeLinks(){
     li.appendChild(a);
     if(meta[n]){var m=document.createElement('span');m.className='lk-meta';m.textContent=meta[n];li.appendChild(m)}
     li.dataset.url=u;li.dataset.name=n;li.dataset.imgs=(imgs[n]===null||imgs[n]===undefined)?'':String(imgs[n]);
-    li.addEventListener('click',function(e){if(!e.target.closest('.lk-ctl'))openRow(li)});
-    li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl'))openRow(li)});
+    li.addEventListener('click',function(e){if(!e.target.closest('.lk-ctl,.lk-gal'))openRow(li)});
+    li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl,.lk-gal'))openRow(li)});
     lkOut.appendChild(li);lkUrls.push(u);
   });
   lkStatus.textContent=names.length+(names.length===1?' link':' links')+' ready. Each opens in the same tab. Click a character to build its $c command.';
