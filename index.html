@@ -696,15 +696,19 @@ function removeRow(li){
   li.remove();
 }
 var GCACHE={};
+function fetchPage(name,cred,ms){
+  var ctrl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctrl)ctrl.abort()},ms);
+  return fetch(urlFor(name),{credentials:cred,referrerPolicy:'no-referrer',signal:ctrl?ctrl.signal:undefined}).then(function(r){
+    if(!r.ok)throw new Error('Mudae answered with status '+r.status+'.');
+    return r.text().then(function(html){clearTimeout(t);return {html:html,url:r.url}});
+  },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
+}
+var GPEND={};
 function galleryFor(name){
   if(GCACHE[name])return Promise.resolve(GCACHE[name]);
-  var ctrl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctrl)ctrl.abort()},20000);
-  function go(cred){return fetch(urlFor(name),{credentials:cred,referrerPolicy:'no-referrer',signal:ctrl?ctrl.signal:undefined})}
-  return go('include').catch(function(e){if(e&&e.name==='AbortError')throw e;return go('omit')}).then(function(r){
-    if(!r.ok)throw new Error('Mudae answered with status '+r.status+'.');
-    return r.text().then(function(html){return {html:html,url:r.url}});
-  }).then(function(o){
-    clearTimeout(t);
+  if(GPEND[name])return GPEND[name];
+  var pr=fetchPage(name,'include',25000).catch(function(){return fetchPage(name,'omit',15000)}).then(function(o){
+    delete GPEND[name];
     var idm=/\/character\/(\d+)(?:\/|$)/.exec(o.url),cid=idm?idm[1]:null;
     var txt=o.html.replace(/\\\//g,'/'),re=/(?:https?:\/\/(?:www\.)?mudae\.net)?\/uploads\/(\d+)\/[A-Za-z0-9~._%\-]+?\.(?:png|jpe?g|gif|webp)/gi,m,seen={},all=[],list=[];
     while((m=re.exec(txt))){
@@ -726,7 +730,8 @@ function galleryFor(name){
     while((m4=re4.exec(txt))&&hints.length<10){if(!hseen[m4[1]]){hseen[m4[1]]=1;hints.push(m4[1])}}
     var fetches=(txt.match(/\b(?:fetch|XMLHttpRequest|axios|\$\.(?:ajax|get|post))\b/g)||[]).length;
     return (GCACHE[name]={list:list,all:all,cid:cid,page:o.url,len:o.html.length,imgTags:tags,other:other,adult:/id=["']adult-warning["']/i.test(txt),snips:snips,hints:hints,fetches:fetches});
-  },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
+  },function(e){delete GPEND[name];throw e});
+  GPEND[name]=pr;return pr;
 }
 function galDetails(g,want){
   var ids={};g.all.forEach(function(x){ids[x.id]=(ids[x.id]||0)+1});
@@ -809,6 +814,24 @@ function showGallery(li){
   var msg=document.createElement('p');msg.className='lk-gm';msg.setAttribute('role','status');msg.textContent='Loading images\u2026';
   box.appendChild(msg);li.appendChild(box);
   function linkTo(){var a=document.createElement('a');a.href=li.dataset.url;a.target='mudae-view';a.rel='noopener';a.textContent='Open the page';return a}
+  function setManual(on){
+    var ctl=li.querySelector('.lk-ctl');if(!ctl)return;
+    var ex=ctl.querySelector('.lk-man');
+    if(!on){if(ex)ex.remove();return}
+    if(ex)return;
+    var w=document.createElement('span');w.className='lk-man';w.style.cssText='display:inline-flex;gap:8px;align-items:center';
+    var inp=document.createElement('input');inp.type='number';inp.min='1';inp.inputMode='numeric';inp.className='lk-num';inp.setAttribute('aria-label','Image number for '+name);
+    var b=document.createElement('button');b.type='button';b.textContent='Copy and Remove';
+    function go(){
+      var v=inp.value.trim();
+      if(!/^\d+$/.test(v)||parseInt(v,10)<1){lkStatus.textContent='Type the image number for '+name+' first.';inp.focus();return}
+      var text='$c '+name+' $'+parseInt(v,10);
+      copyText(text,function(){removeRow(li);lkStatus.textContent='Copied: '+text+'. '+(lkUrls.length?lkUrls.length+' left.':'All characters done.')});
+    }
+    b.addEventListener('click',go);
+    inp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();go()}});
+    w.appendChild(inp);w.appendChild(b);ctl.insertBefore(w,ctl.firstChild);
+  }
   galleryFor(name).then(function(g){
     if(!box.isConnected)return;
     var want=li.dataset.imgs?parseInt(li.dataset.imgs,10):null,useAll=false;
@@ -820,6 +843,7 @@ function showGallery(li){
     function render(){
       var list=useAll?g.all.map(function(x){return x.u}):g.list;
       msg.textContent='';
+      setManual(!list.length||(want!==null&&list.length<want)||(want===null&&g.adult&&list.length<=1));
       if(!list.length){msg.appendChild(document.createTextNode('No images were found on the Mudae page. '));msg.appendChild(linkTo())}
       else msg.textContent='Found '+list.length+(list.length===1?' image':' images')+(want!==null&&want!==list.length?' (your list says '+want+')':'')+(useAll?', including other folders':'')+'. Click one to enlarge it and pick it.'+(g.adult&&want!==null&&want>list.length?' This character has an adult-content warning, and Mudae leaves out the other images until it is accepted on its site, so they cannot be read from here.':'');
       if(row)row.remove();
@@ -844,8 +868,11 @@ function showGallery(li){
     render();
   },function(e){
     if(!box.isConnected)return;
-    msg.textContent='Could not load the images ('+(e&&e.message?e.message:'network error')+'). ';
+    msg.textContent='Could not load the images ('+(e&&e.message?e.message:'network error')+'). Type the image number below instead. ';
     msg.appendChild(linkTo());
+    var rt=document.createElement('button');rt.type='button';rt.className='ghost';rt.style.cssText='margin-left:8px;padding:3px 10px;font-size:.85rem';rt.textContent='Try again';
+    rt.addEventListener('click',function(){box.remove();showGallery(li)});msg.appendChild(rt);
+    setManual(true);
   });
 }
 function openRow(li){
