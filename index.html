@@ -708,8 +708,8 @@ function fetchPage(name,cred,ms){
   },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
 }
 var GPEND={};
-var BR={on:false,tried:false,pending:{},n:0};
-function showBridge(){var el=$('lk-bridge');if(el)el.textContent='Helper script connected. Adult-rated characters will load all their images.'}
+var BR={on:false,tries:0,pending:{},n:0};
+function showBridge(){var el=$('lk-bridge');if(el)el.textContent=BR.on?'Helper script connected. Adult-rated characters will load all their images.':'Helper script not detected. Adult-rated characters may show only one image. (Install mudae-assistant-helper.user.js in Tampermonkey, then reload this page.)'}
 window.addEventListener('message',function(e){
   if(e.source!==window||!e.data||typeof e.data!=='object')return;
   var d=e.data;
@@ -722,9 +722,9 @@ window.addEventListener('message',function(e){
 });
 function probeBridge(){
   if(BR.on)return Promise.resolve(true);
-  if(BR.tried)return Promise.resolve(false);
-  BR.tried=true;window.postMessage({mudaePicker:'ping'},'*');
-  return new Promise(function(res){setTimeout(function(){res(BR.on)},400)});
+  if(BR.tries>=4){return Promise.resolve(false)}
+  BR.tries++;window.postMessage({mudaePicker:'ping'},'*');
+  return new Promise(function(res){setTimeout(function(){if(!BR.on)showBridge();res(BR.on)},500)});
 }
 function fetchViaBridge(name,ms){
   return new Promise(function(res,rej){
