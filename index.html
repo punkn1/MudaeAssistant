@@ -698,7 +698,9 @@ function removeRow(li){
 var GCACHE={};
 function fetchPage(name,cred,ms){
   var ctrl=window.AbortController?new AbortController():null,t=setTimeout(function(){if(ctrl)ctrl.abort()},ms);
-  return fetch(urlFor(name),{credentials:cred,referrerPolicy:'no-referrer',signal:ctrl?ctrl.signal:undefined}).then(function(r){
+  var opts={credentials:cred,signal:ctrl?ctrl.signal:undefined};
+  if(cred!=='include')opts.referrerPolicy='no-referrer';
+  return fetch(urlFor(name),opts).then(function(r){
     if(!r.ok)throw new Error('Mudae answered with status '+r.status+'.');
     return r.text().then(function(html){clearTimeout(t);return {html:html,url:r.url}});
   },function(e){clearTimeout(t);throw (e&&e.name==='AbortError')?new Error('Mudae took too long to answer.'):e});
