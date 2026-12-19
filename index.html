@@ -696,13 +696,19 @@ render();
 /* ---------- Mudae links ---------- */
 var lkIn=$('lk-in'),lkOut=$('lk-out'),lkStatus=$('lk-status'),lkUrls=[];
 function urlFor(name){return 'https://mudae.net/character/'+encodeURIComponent(name.replace(/\(/g,'{').replace(/\)/g,'}'))}
-function lkReset(){lkOut.textContent='';lkUrls=[];lkStatus.textContent=''}
+function lkReset(){lkOut.textContent='';lkOut.style.minHeight='';lkUrls=[];lkStatus.textContent=''}
 function copyText(t,done){
   function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
 }
+function trimHold(){
+  var sy=window.scrollY;lkOut.style.minHeight='';
+  var need=sy+window.innerHeight-document.documentElement.scrollHeight;
+  if(need>0){lkOut.style.minHeight=(lkOut.offsetHeight+need)+'px';window.scrollTo(0,sy)}
+}
 function closeRows(anchor){
   var t0=anchor?anchor.getBoundingClientRect().top:0;
+  if(anchor)lkOut.style.minHeight=lkOut.offsetHeight+'px';
   lkOut.querySelectorAll('.lk-ctl,.lk-gal').forEach(function(c){c.remove()});
   lkOut.querySelectorAll('li.open').forEach(function(l){l.classList.remove('open')});
   if(anchor){var d=anchor.getBoundingClientRect().top-t0;if(d)window.scrollBy(0,d)}
@@ -914,6 +920,7 @@ function showGallery(li){
       if(row.scrollHeight>want2)row.style.height=want2+'px';
       var rr=row.getBoundingClientRect(),over=rr.bottom+16-window.innerHeight;
       if(over>0){var room=li.getBoundingClientRect().top-8,amt=Math.min(over,room);if(amt>0)window.scrollBy(0,amt)}
+      trimHold();
       row.title='Drag the bottom-right corner to resize';
       var h0=0;
       function dn(){h0=row.offsetHeight}
@@ -925,6 +932,7 @@ function showGallery(li){
     render();
   },function(e){
     if(!box.isConnected)return;
+    trimHold();
     msg.textContent='Could not load the images ('+(e&&e.message?e.message:'network error')+'). Type the image number below instead. ';
     msg.appendChild(linkTo());
     var rt=document.createElement('button');rt.type='button';rt.className='ghost';rt.style.cssText='margin-left:8px;padding:3px 10px;font-size:.85rem';rt.textContent='Try again';
@@ -977,7 +985,7 @@ function makeLinks(){
     li.dataset.url=u;li.dataset.name=n;li.dataset.imgs=(imgs[n]===null||imgs[n]===undefined)?'':String(imgs[n]);
     li.addEventListener('click',function(e){
       if(e.target.closest('.lk-ctl,.lk-gal'))return;
-      if(li.classList.contains('open')){if(!e.target.closest('a'))closeRows(li);return}
+      if(li.classList.contains('open')){if(!e.target.closest('a')){closeRows(li);trimHold()}return}
       openRow(li);
     });
     li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl,.lk-gal'))openRow(li)});
