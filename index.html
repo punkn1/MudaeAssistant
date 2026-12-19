@@ -59,7 +59,7 @@ p.status{margin:0 0 16px}
 .links li:last-child{border-bottom:0}
 .links a{color:var(--accent);word-break:break-word}
 .links li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer}
-.links{overflow-anchor:none}
+#tab-links,.links{overflow-anchor:none}
 .links li.open{background:var(--bg)}
 .lk-ctl{display:inline-flex;gap:8px;align-items:center}
 .lk-gal{flex-basis:100%;cursor:default}
@@ -311,6 +311,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 </div>
 <p class="status" id="lk-status" role="status"></p>
 <ul class="links" id="lk-out"></ul>
+<div id="lk-spacer" aria-hidden="true"></div>
 </section>
 <section id="tab-upg" role="tabpanel" aria-labelledby="t-upg" hidden>
 <p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down.</p>
@@ -696,21 +697,23 @@ render();
 /* ---------- Mudae links ---------- */
 var lkIn=$('lk-in'),lkOut=$('lk-out'),lkStatus=$('lk-status'),lkUrls=[];
 function urlFor(name){return 'https://mudae.net/character/'+encodeURIComponent(name.replace(/\(/g,'{').replace(/\)/g,'}'))}
-function lkReset(){lkOut.textContent='';lkOut.style.minHeight='';lkUrls=[];lkStatus.textContent=''}
+function spH(){return parseFloat($('lk-spacer').style.height)||0}
+function lkReset(){lkOut.textContent='';$('lk-spacer').style.height='0px';lkUrls=[];lkStatus.textContent=''}
 function copyText(t,done){
   function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(ta);done()}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fb)}else{fb()}
 }
 function trimHold(){
-  var sy=window.scrollY;lkOut.style.minHeight='';
+  var sp=$('lk-spacer'),sy=window.scrollY;sp.style.height='0px';
   var need=sy+window.innerHeight-document.documentElement.scrollHeight;
-  if(need>0){lkOut.style.minHeight=(lkOut.offsetHeight+need)+'px';window.scrollTo(0,sy)}
+  if(need>0){sp.style.height=need+'px';window.scrollTo(0,sy)}
 }
 function closeRows(anchor){
-  var t0=anchor?anchor.getBoundingClientRect().top:0;
-  if(anchor)lkOut.style.minHeight=lkOut.offsetHeight+'px';
+  var t0=anchor?anchor.getBoundingClientRect().top:0,tot=lkOut.offsetHeight+spH();
+  if(anchor){var pre=0;lkOut.querySelectorAll('.lk-ctl,.lk-gal').forEach(function(c){pre+=c.offsetHeight+40});$('lk-spacer').style.height=(spH()+pre)+'px'}
   lkOut.querySelectorAll('.lk-ctl,.lk-gal').forEach(function(c){c.remove()});
   lkOut.querySelectorAll('li.open').forEach(function(l){l.classList.remove('open')});
+  if(anchor)$('lk-spacer').style.height=Math.max(0,tot-lkOut.offsetHeight)+'px';
   if(anchor){var d=anchor.getBoundingClientRect().top-t0;if(d)window.scrollBy(0,d)}
 }
 function removeRow(li){
@@ -918,8 +921,8 @@ function showGallery(li){
       var dflt=Math.min(Math.round(window.innerHeight*0.55),480);
       var want2=sv>=90?sv:dflt;
       if(row.scrollHeight>want2)row.style.height=want2+'px';
-      var rr=row.getBoundingClientRect(),over=rr.bottom+16-window.innerHeight;
-      if(over>0){var room=li.getBoundingClientRect().top-8,amt=Math.min(over,room);if(amt>0)window.scrollBy(0,amt)}
+      var rr=row.getBoundingClientRect(),over=rr.bottom+100-window.innerHeight;
+      if(over>0){var room=li.getBoundingClientRect().top-8,amt=Math.min(over,room);if(amt>0){$('lk-spacer').style.height=(spH()+amt)+'px';window.scrollBy(0,amt)}}
       trimHold();
       row.title='Drag the bottom-right corner to resize';
       var h0=0;
