@@ -717,9 +717,15 @@ function closeRows(anchor){
   if(anchor){var d=anchor.getBoundingClientRect().top-t0;if(d)window.scrollBy(0,d)}
 }
 function removeRow(li){
+  var wasOpen=li.classList.contains('open'),next=li.nextElementSibling,tot=0;
   var i=lkUrls.indexOf(li.dataset.url);
   if(i>-1)lkUrls.splice(i,1);
+  if(wasOpen){tot=lkOut.offsetHeight+spH();$('lk-spacer').style.height=(spH()+li.offsetHeight+60)+'px'}
   li.remove();
+  if(wasOpen){
+    $('lk-spacer').style.height=Math.max(0,tot-lkOut.offsetHeight)+'px';
+    if(next&&next.isConnected)openRow(next);else trimHold();
+  }
 }
 var GCACHE={};
 function fetchPage(name,cred,ms){
