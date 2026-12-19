@@ -908,15 +908,19 @@ function showGallery(li){
         a.appendChild(im);row.appendChild(a);
       });
       box.appendChild(row);
-      var GH='mudae-links-galh',sv=null;try{sv=parseInt(localStorage.getItem(GH),10)}catch(e){}
+      var GH='mudae-links-galh2',sv=null;try{sv=parseInt(localStorage.getItem(GH),10)}catch(e){}
       var dflt=Math.min(Math.round(window.innerHeight*0.55),480);
       var want2=sv>=90?sv:dflt;
       if(row.scrollHeight>want2)row.style.height=want2+'px';
       var rr=row.getBoundingClientRect(),over=rr.bottom+16-window.innerHeight;
       if(over>0){var room=li.getBoundingClientRect().top-8,amt=Math.min(over,room);if(amt>0)window.scrollBy(0,amt)}
       row.title='Drag the bottom-right corner to resize';
-      row.addEventListener('mouseup',function(){var h=row.offsetHeight;if(h>=90&&row.style.height){try{localStorage.setItem(GH,String(h))}catch(e){}}});
-      row.addEventListener('touchend',function(){var h=row.offsetHeight;if(h>=90&&row.style.height){try{localStorage.setItem(GH,String(h))}catch(e){}}});
+      var h0=0;
+      function dn(){h0=row.offsetHeight}
+      function up(){var h=row.offsetHeight;if(h0&&h!==h0&&h>=90){try{localStorage.setItem(GH,String(h))}catch(e){}}h0=0}
+      row.addEventListener('mousedown',dn);row.addEventListener('touchstart',dn,{passive:true});
+      row.addEventListener('mouseup',up);row.addEventListener('touchend',up);
+      document.addEventListener('mouseup',function(){if(h0&&!row.isConnected)h0=0});
     }
     render();
   },function(e){
