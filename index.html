@@ -960,7 +960,11 @@ function makeLinks(){
     li.appendChild(a);
     if(meta[n]){var m=document.createElement('span');m.className='lk-meta';m.textContent=meta[n];li.appendChild(m)}
     li.dataset.url=u;li.dataset.name=n;li.dataset.imgs=(imgs[n]===null||imgs[n]===undefined)?'':String(imgs[n]);
-    li.addEventListener('click',function(e){if(!e.target.closest('.lk-ctl,.lk-gal'))openRow(li)});
+    li.addEventListener('click',function(e){
+      if(e.target.closest('.lk-ctl,.lk-gal'))return;
+      if(li.classList.contains('open')){if(!e.target.closest('a'))closeRows();return}
+      openRow(li);
+    });
     li.addEventListener('auxclick',function(e){if(e.button===1&&!e.target.closest('.lk-ctl,.lk-gal'))openRow(li)});
     lkOut.appendChild(li);lkUrls.push(u);
   });
