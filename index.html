@@ -78,6 +78,15 @@ p.status{margin:0 0 16px}
 .pkdlg .pknav button{padding:6px 12px}
 .pkdlg .pkrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px}
 .lk-gal .lk-gr a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:0 0 6px}
+.pgrid textarea{min-height:130px}
+.pgrid .status{margin:4px 0 12px;min-height:1.2em}
+.pgrid h2.wh{margin-top:6px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;min-height:38px}
+.pchips .chip{padding:6px 12px}
+.pres{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.pres textarea{min-height:64px}
+@media (max-width:700px){.pgrid,.pres{grid-template-columns:1fr}}
 .lk-num{width:5rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
 .lk-num:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lk-ctl button{padding:6px 10px}
@@ -224,6 +233,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Character Upgrades</button>
 <button type="button" class="tab" role="tab" id="t-sort" aria-selected="false" aria-controls="tab-sort">Sorter</button>
 <button type="button" class="tab" role="tab" id="t-trade" aria-selected="false" aria-controls="tab-trade">Trades</button>
+<button type="button" class="tab" role="tab" id="t-pins" aria-selected="false" aria-controls="tab-pins">Pin Trades</button>
 </div>
 </header>
 
@@ -314,7 +324,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div id="lk-spacer" aria-hidden="true"></div>
 </section>
 <section id="tab-upg" role="tabpanel" aria-labelledby="t-upg" hidden>
-<p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down.</p>
+<p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down. With more than one character, the commands become $oic and $oiallc.</p>
 <label for="up-in">Character list</label>
 <textarea id="up-in" placeholder="60 - Shizuka (QB) ~ Series title"></textarea>
 <label id="up-lbl" style="margin-top:16px">Perks</label>
@@ -465,6 +475,27 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 
 
 
+<section id="tab-pins" role="tabpanel" aria-labelledby="t-pins" hidden>
+<p class="sub">Paste your pins and theirs to find a fair swap. It matches the duplicates you have against the pins they are missing, and the other way round, then makes one command for each of you.</p>
+<div class="pgrid">
+<div><label for="pn-mm">Pins you are missing</label><textarea id="pn-mm" placeholder="&lt;:unkn:636595776797278287&gt; · pin5"></textarea><p class="status" id="pn-mm-s" role="status"></p></div>
+<div><label for="pn-tm">Pins they are missing</label><textarea id="pn-tm" placeholder="&lt;:unkn:636595776797278287&gt; · pin8"></textarea><p class="status" id="pn-tm-s" role="status"></p></div>
+<div><label for="pn-md">Your duplicates</label><textarea id="pn-md" placeholder="&lt;:pin3:633713367751720969&gt;x4"></textarea><p class="status" id="pn-md-s" role="status"></p></div>
+<div><label for="pn-td">Their duplicates</label><textarea id="pn-td" placeholder="&lt;:pin6:633713382364676096&gt;x2"></textarea><p class="status" id="pn-td-s" role="status"></p></div>
+</div>
+<div class="row"><button type="button" id="pn-clr" class="ghost">Clear all four lists</button><span class="status" id="pn-msg" role="status"></span></div>
+<div class="pres">
+<div><h2 class="wh">You give <span id="pn-cnt-m"></span></h2><p class="status" id="pn-hint-m"></p><div class="pchips" id="pn-ch-m" role="group" aria-label="Pins you give"></div>
+<label for="pn-cmd-m">Your command</label><textarea id="pn-cmd-m" readonly></textarea>
+<div class="cmdln"><button type="button" class="ghost" id="pn-copy-m">Copy your command</button><span class="status" id="pn-note-m" role="status"></span></div></div>
+<div><h2 class="wh">They give <span id="pn-cnt-t"></span></h2><p class="status" id="pn-hint-t"></p><div class="pchips" id="pn-ch-t" role="group" aria-label="Pins they give"></div>
+<label for="pn-cmd-t">Their command</label><textarea id="pn-cmd-t" readonly></textarea>
+<div class="cmdln"><button type="button" class="ghost" id="pn-copy-t">Copy their command</button><span class="status" id="pn-note-t" role="status"></span></div></div>
+</div>
+<p class="status" id="pn-warn" role="status" style="color:#d92d20"></p>
+<div class="row"><button type="button" id="pn-done">Trade complete</button><button type="button" id="pn-undo" class="ghost" hidden>Undo</button><span class="status" id="pn-donemsg" role="status"></span></div>
+<p class="status">The number after the x is how many of that pin someone owns, so x2 means one spare. Only pins with 2 or more are offered, and each is given once because a missing pin only needs one copy. If one side has more matches than the other, the lowest pin numbers are picked first so both sides trade the same amount. Click a pin to add it to or take it off the trade.</p>
+</section>
 </main>
 <div class="mback" id="bk-modal" hidden>
 <div class="mdlg bkdlg" role="dialog" aria-modal="true" aria-labelledby="bk-h">
@@ -531,7 +562,7 @@ copyBtn.addEventListener("click",function(){
 });
 (function(){
 var $=function(id){return document.getElementById(id)};
-var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade']];
+var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins']];
 function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on});if(id==='t-trade'&&typeof renderTrades==='function')renderTrades()}
 tabs.forEach(function(t){
   $(t[0]).addEventListener('click',function(){show(t[0])});
@@ -539,7 +570,130 @@ tabs.forEach(function(t){
 });
 show('t-fmt');
 
-['in','wl-in','ll-in','lk-in','up-in','so-in','tr-in'].forEach(function(id){
+/* ---- Pin Trades ---- */
+(function(){
+  var KEY='mudae-pins',IDS=['pn-mm','pn-md','pn-tm','pn-td'];
+  var E={};IDS.forEach(function(i){E[i]=$(i)});
+  var manual={m:null,t:null};
+  function pinNum(n){var m=n.match(/(\d+)/);return m?parseInt(m[1],10):1e9}
+  function pinGroup(n){return /^pin\d/.test(n)?0:1}
+  function pinPre(n){return n.replace(/\d.*$/,'')}
+  function sortPins(a){return a.sort(function(x,y){
+    return pinGroup(x)-pinGroup(y)||(pinPre(x)<pinPre(y)?-1:pinPre(x)>pinPre(y)?1:0)||pinNum(x)-pinNum(y)||(x<y?-1:x>y?1:0)})}
+  function dupMatch(l){l=String(l).normalize('NFKC').replace(/[\u200B-\u200F\u2060\uFEFF\u202A-\u202E]/g,'');var m=l.match(/<a?:([A-Za-z0-9_]+):\d+>\s*[x\u00d7]\s*(\d+)/i)||l.match(/:([A-Za-z0-9_]+):\s*[x\u00d7]\s*(\d+)/i)||l.match(/^\s*([A-Za-z0-9_]+)\s*[x\u00d7]\s*(\d+)\s*$/i);if(m)return m;var r=l.match(/^\s*[x\u00d7]\s*(\d+)\s*[\u00b7\u2022:\-]*\s*(?:<a?:[A-Za-z0-9_]+:\d+>\s*)?:?([A-Za-z0-9_]+):?\s*$/i);if(r)return [r[0],r[2],r[1]];
+    var t=l.replace(/<a?:[A-Za-z0-9_]+:\d+>/g,' ').replace(/:[A-Za-z0-9_]+:/g,' ');
+    var c=t.match(/(^|[^A-Za-z0-9])[x\u00d7]\s*(\d+)(?![A-Za-z0-9])/i);
+    if(!c)return null;
+    var rest=t.slice(0,c.index)+' '+t.slice(c.index+c[0].length),nm=rest.match(/[A-Za-z_]+\d+/);
+    if(!nm){var sc=l.match(/:([A-Za-z_]+\d+):/);if(sc)nm=[sc[1]]}
+    return nm?[l,nm[0],c[2]]:null}
+  var CUR={m:[],t:[]},prev=null;
+  function parseDups(t){
+    var map={},order=[];
+    String(t).split(/\r?\n/).forEach(function(l){
+      var m=dupMatch(l);
+      if(!m)return;
+      var n=m[1].toLowerCase(),c=parseInt(m[2],10);
+      if(!(n in map)){map[n]=0;order.push(n)}
+      map[n]+=c;
+    });
+    return {map:map,names:sortPins(order)};
+  }
+  function parseMissing(t){
+    var seen={},out=[];
+    String(t).split(/\r?\n/).forEach(function(l){
+      var s=l.replace(/<a?:[A-Za-z0-9_]+:\d+>/g,' ').replace(/:[A-Za-z0-9_]+:/g,' ');
+      var i=s.lastIndexOf('\u00b7');if(i>-1)s=s.slice(i+1);
+      s.split(/[\s,]+/).forEach(function(w){
+        w=w.replace(/[^A-Za-z0-9_]/g,'').toLowerCase();
+        if(w&&/\d/.test(w)&&!seen[w]){seen[w]=1;out.push(w)}
+      });
+    });
+    return sortPins(out);
+  }
+  function inList(a,x){return a.indexOf(x)>-1}
+  function save(){var o={};IDS.forEach(function(i){o[i]=E[i].value});try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}}
+  function load(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');IDS.forEach(function(i){if(typeof o[i]==='string')E[i].value=o[i]})}catch(e){}}
+  function chips(box,cands,sel,side){
+    box.textContent='';
+    cands.forEach(function(p){
+      var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=p;
+      b.setAttribute('aria-pressed',inList(sel,p)?'true':'false');
+      b.addEventListener('click',function(){
+        var cur=manual[side]||sel.slice();
+        var i=cur.indexOf(p);if(i>-1)cur.splice(i,1);else cur.push(p);
+        manual[side]=cur;render(false);
+      });
+      box.appendChild(b);
+    });
+  }
+  function cmd(sel){return sortPins(sel.slice()).join('$')}
+  function render(fresh){
+    var mm=parseMissing(E['pn-mm'].value),tm=parseMissing(E['pn-tm'].value),md=parseDups(E['pn-md'].value),td=parseDups(E['pn-td'].value);
+    $('pn-mm-s').textContent=mm.length?'Parsed '+mm.length+' missing: '+mm.join(', '):'';
+    $('pn-tm-s').textContent=tm.length?'Parsed '+tm.length+' missing: '+tm.join(', '):'';
+    $('pn-md-s').textContent=md.names.length?'Parsed '+md.names.length+' pins: '+md.names.map(function(n){return n+' \u00d7'+md.map[n]+(md.map[n]<2?' (no spare)':'')}).join(', '):'';
+    $('pn-td-s').textContent=td.names.length?'Parsed '+td.names.length+' pins: '+td.names.map(function(n){return n+' \u00d7'+td.map[n]+(td.map[n]<2?' (no spare)':'')}).join(', '):'';
+    var cm=md.names.filter(function(n){return md.map[n]>1&&inList(tm,n)}),ct=td.names.filter(function(n){return td.map[n]>1&&inList(mm,n)});
+    if(fresh){manual.m=null;manual.t=null}
+    var n=Math.min(cm.length,ct.length),selM,selT;
+    if(manual.m)manual.m=manual.m.filter(function(p){return inList(cm,p)});
+    if(manual.t)manual.t=manual.t.filter(function(p){return inList(ct,p)});
+    selM=manual.m||cm.slice(0,n);selT=manual.t||ct.slice(0,n);CUR.m=selM.slice();CUR.t=selT.slice();
+    chips($('pn-ch-m'),cm,selM,'m');chips($('pn-ch-t'),ct,selT,'t');
+    $('pn-cnt-m').textContent=cm.length?'('+selM.length+' of '+cm.length+')':'';
+    $('pn-cnt-t').textContent=ct.length?'('+selT.length+' of '+ct.length+')':'';
+    $('pn-hint-m').textContent=cm.length?'Your duplicates that they are missing.':(md.names.length&&tm.length?'None of your duplicates are on their missing list.':'');
+    $('pn-hint-t').textContent=ct.length?'Their duplicates that you are missing.':(td.names.length&&mm.length?'None of their duplicates are on your missing list.':'');
+    $('pn-cmd-m').value=cmd(selM);$('pn-cmd-t').value=cmd(selT);
+    $('pn-warn').textContent=selM.length!==selT.length?'You are giving '+selM.length+' and they are giving '+selT.length+'. Both of you should trade the same number of pins.':'';
+  }
+  IDS.forEach(function(i){E[i].addEventListener('input',function(){save();render(true)})});
+  function wireCopy(btn,src,note){
+    btn.addEventListener('click',function(){
+      var v=$(src).value;if(!v){$(note).textContent='Nothing to copy yet.';return}
+      copyText(v,function(){$(note).textContent='Copied.';setTimeout(function(){$(note).textContent=''},2500)});
+    });
+  }
+  wireCopy($('pn-copy-m'),'pn-cmd-m','pn-note-m');wireCopy($('pn-copy-t'),'pn-cmd-t','pn-note-t');
+  var cb=$('pn-clr'),ct0=null;
+  cb.addEventListener('click',function(){
+    if(ct0){clearTimeout(ct0);ct0=null;IDS.forEach(function(i){E[i].value=''});save();render(true);cb.textContent='Clear all four lists';$('pn-msg').textContent='Cleared.';return}
+    cb.textContent='Click again to clear';ct0=setTimeout(function(){ct0=null;cb.textContent='Clear all four lists'},4000);
+  });
+  var done=$('pn-done'),undo=$('pn-undo'),dm=$('pn-donemsg');
+  done.addEventListener('click',function(){
+    if(!CUR.m.length&&!CUR.t.length){dm.textContent='There is nothing selected to complete.';return}
+    prev={md:E['pn-md'].value,mm:E['pn-mm'].value};
+    var gave=CUR.m.slice(),got=CUR.t.slice(),nd=0,nm=0;
+    var dl=E['pn-md'].value.split(/\r?\n/),out=[];
+    dl.forEach(function(l){
+      var m=dupMatch(l);
+      if(m&&inList(gave,m[1].toLowerCase())){
+        nd++;var c=parseInt(m[2],10)-1;
+        if(c>1)out.push(l.replace(/([x\u00d7])\s*\d+/i,function(_,x){return x+c}));
+      }else out.push(l);
+    });
+    E['pn-md'].value=out.join('\n');
+    var ml=E['pn-mm'].value.split(/\r?\n/).filter(function(l){
+      var names=parseMissing(l);
+      if(names.length&&names.every(function(x){return inList(got,x)})){nm++;return false}
+      return true;
+    });
+    E['pn-mm'].value=ml.join('\n');
+    save();manual.m=null;manual.t=null;render(true);
+    dm.textContent='Done. Used up one copy of '+nd+(nd===1?' pin':' pins')+' (pins that no longer have a spare are removed from your duplicates) and took '+nm+(nm===1?' pin':' pins')+' off your missing list.';
+    undo.hidden=false;
+  });
+  undo.addEventListener('click',function(){
+    if(!prev)return;
+    E['pn-md'].value=prev.md;E['pn-mm'].value=prev.mm;prev=null;save();manual.m=null;manual.t=null;render(true);
+    undo.hidden=true;dm.textContent='Undone. Your lists are back as they were.';
+  });
+  load();render(true);
+})();
+
+['in','wl-in','ll-in','lk-in','up-in','so-in','tr-in','pn-mm','pn-md','pn-tm','pn-td'].forEach(function(id){
   var ta=document.getElementById(id);if(!ta)return;
   function nl(){
     var v=ta.value;
@@ -1026,10 +1180,10 @@ function upCommand(){
   if(!names.length)return {err:'Paste at least one character first.'};
   var chosen=[];for(var i=1;i<=10;i++)if(upSel[i])chosen.push(i);
   if(!upMax&&!chosen.length)return {err:'Choose at least one perk.'};
-  if(upMax)return {cmd:'$oiall '+names.join(' $ '),n:names.length};
+  if(upMax)return {cmd:(names.length>1?'$oiallc ':'$oiall ')+names.join(' $ '),n:names.length};
   var perks='';
   chosen.forEach(function(p){var times=p<=5?6:1;for(var t=0;t<times;t++)perks+='$'+p});
-  return {cmd:'$oiy '+names.join(' $ ')+' '+perks,n:names.length};
+  return {cmd:(names.length>1?'$oic ':'$oiy ')+names.join(' $ ')+' '+perks,n:names.length};
 }
 $('up-go').addEventListener('click',function(){
   var r=upCommand();
