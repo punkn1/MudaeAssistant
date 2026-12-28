@@ -80,6 +80,8 @@ p.status{margin:0 0 16px}
 .lk-gal .lk-gr a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:0 0 6px}
 .pgrid textarea{min-height:130px}
+.pnhint{margin:0 0 6px;color:var(--muted);font-size:.9rem}
+.pnhint b{color:var(--text);font-weight:600}
 .pgrid .status{margin:4px 0 12px;min-height:1.2em}
 .pgrid h2.wh{margin-top:6px}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;min-height:38px}
@@ -478,10 +480,10 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <section id="tab-pins" role="tabpanel" aria-labelledby="t-pins" hidden>
 <p class="sub">Paste your pins and theirs to find a fair swap. It matches the duplicates you have against the pins they are missing, and the other way round, then makes one command for each of you.</p>
 <div class="pgrid">
-<div><label for="pn-mm">Pins you are missing</label><textarea id="pn-mm" placeholder="&lt;:unkn:636595776797278287&gt; · pin5"></textarea><p class="status" id="pn-mm-s" role="status"></p></div>
-<div><label for="pn-tm">Pins they are missing</label><textarea id="pn-tm" placeholder="&lt;:unkn:636595776797278287&gt; · pin8"></textarea><p class="status" id="pn-tm-s" role="status"></p></div>
-<div><label for="pn-md">Your duplicates</label><textarea id="pn-md" placeholder="&lt;:pin3:633713367751720969&gt;x4"></textarea><p class="status" id="pn-md-s" role="status"></p></div>
-<div><label for="pn-td">Their duplicates</label><textarea id="pn-td" placeholder="&lt;:pin6:633713382364676096&gt;x2"></textarea><p class="status" id="pn-td-s" role="status"></p></div>
+<div><label for="pn-mm">Pins you are missing</label><p class="pnhint" id="pn-mm-h">Paste the result of <b>$mpms</b></p><textarea id="pn-mm" aria-describedby="pn-mm-h" placeholder="&lt;:unkn:636595776797278287&gt; · pin5"></textarea><p class="status" id="pn-mm-s" role="status"></p></div>
+<div><label for="pn-tm">Pins they are missing</label><p class="pnhint" id="pn-tm-h">Paste the result of <b>$mpms @&lt;their username&gt;</b></p><textarea id="pn-tm" aria-describedby="pn-tm-h" placeholder="&lt;:unkn:636595776797278287&gt; · pin8"></textarea><p class="status" id="pn-tm-s" role="status"></p></div>
+<div><label for="pn-md">Your duplicates</label><p class="pnhint" id="pn-md-h">Paste the result of <b>$mpdes</b></p><textarea id="pn-md" aria-describedby="pn-md-h" placeholder="&lt;:pin3:633713367751720969&gt;x4"></textarea><p class="status" id="pn-md-s" role="status"></p></div>
+<div><label for="pn-td">Their duplicates</label><p class="pnhint" id="pn-td-h">Paste the result of <b>$mpdes @&lt;their username&gt;</b></p><textarea id="pn-td" aria-describedby="pn-td-h" placeholder="&lt;:pin6:633713382364676096&gt;x2"></textarea><p class="status" id="pn-td-s" role="status"></p></div>
 </div>
 <div class="row"><button type="button" id="pn-clr" class="ghost">Clear all four lists</button><span class="status" id="pn-msg" role="status"></span></div>
 <div class="pres">
