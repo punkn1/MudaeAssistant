@@ -191,7 +191,7 @@ function commands(items,limit){
   var out=[];
   order.forEach(function(s){
     var set=[];
-    function flush(){if(set.length)out.push({n:set.length,text:(set.length>1?'$oic ':'$oiy ')+set.join(' $ ')+' '+s});set=[]}
+    function flush(){if(set.length)out.push({n:set.length,names:set.slice(),text:(set.length>1?'$oic ':'$oiy ')+set.join(' $ ')+' '+s});set=[]}
     by[s].forEach(function(n){if(set.length&&('$oic '+set.concat(n).join(' $ ')+' '+s).length>limit)flush();set.push(n)});
     flush();
   });

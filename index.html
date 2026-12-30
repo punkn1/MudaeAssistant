@@ -488,7 +488,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <ul class="perknotes">
 <li>Perks 1 to 5 cost 200, 400, 600, 800, 1,000 and 2,000 spheres per level. Perks 6 to 10 cost 1,000 each, so a full upgrade is 30,000. Each $shop level costs 4,000 more than the one before.</li>
 <li>Earn the most spheres puts the upgrade that earns back its cost fastest first. When the best one costs more than you have left, the plan stops and tells you what to save for.</li>
-<li>Tick an upgrade when you buy it. Your list, $shop levels and spheres above change to match, and unticking puts them back. The plan and its ticks stay here until you make a new one.</li>
+<li>Tick upgrades to get commands for just those. Press Completed once you have bought them: they are crossed out, and your list, $shop levels and spheres above change to match. Untick a crossed out one to put it back. The plan stays here until you make a new one.</li>
 <li>It counts perks 5, 8, 9 and 10, and $shop perks 2, 5, 9 and 10. The others give keys, kakera or spawns, not spheres. For those, use Perks I choose.</li>
 <li>Days to earn back are estimates. They use average $oq and $ot results and treat every character as equally likely to be rolled. Perk 5 spheres from normal kakera buttons are not counted.</li>
 </ul>
@@ -683,7 +683,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="mrow"><button type="button" class="ghost" id="bk-close">Close</button></div>
 </div>
 </div>
-<script src="planner.js?v=2"></script>
+<script src="planner.js?v=3"></script>
 <script>
 var inp=document.getElementById("in"),out=document.getElementById("out"),fmt=document.getElementById("fmt"),clr=document.getElementById("clr"),copyBtn=document.getElementById("copy"),status=document.getElementById("status");
 
@@ -1675,9 +1675,9 @@ var planOpen=(function(){
     var s=readShop();
     $('pl-shread').textContent=!s?'':s.lv?'All 10 $shop levels read.':'Found '+s.n+' of 10 levels. Paste the whole $shop message, or $shop is left out of the plan.';
   }
-  /* ---- results. PLAN is saved with its ticks, because a plan can take days to buy ---- */
+  /* ---- results. The plan is saved, because it can take days to buy. On each item, sel is ticked and got is completed ---- */
   function f0(g){var d=g.cost/g.gain;return d<1.5?'1 day':f(d)+' days'}
-  function names(it){return it.name||'Bought'}
+  function names(it){return it.name||'This upgrade'}
   function keep(){try{if(plan)localStorage.setItem(PKEY,JSON.stringify(plan));else localStorage.removeItem(PKEY)}catch(e){}}
   function items(k){return [].concat.apply([],plan[k].map(function(g){return g.items}))}
   function table(rows){
@@ -1691,9 +1691,9 @@ var planOpen=(function(){
         i.addEventListener('change',function(){on(i.checked)});l.appendChild(i);l.appendChild(document.createTextNode(text));
         return {l:l,i:i};
       }
-      if(many){all=check('All','plall',function(on){tick(g.items,on)});all.i.setAttribute('aria-label',g.label+', all characters bought');box.appendChild(all.l)}
+      if(many){all=check('All','plall',function(on){pick(g.items,on)});all.i.setAttribute('aria-label',g.label+', all characters');box.appendChild(all.l)}
       g.items.forEach(function(it,n){
-        var x=check(names(it),'',function(on){tick([it],on)});x.i.setAttribute('aria-label',g.label+(it.name?' on '+it.name:'')+' bought');
+        var x=check(names(it),'',function(on){pick([it],on)});
         x.l.hidden=many&&n>=12;boxes.push(x);box.appendChild(x.l);
       });
       if(g.items.length>12){var more=el('button','ghost','Show '+(g.items.length-12)+' more');more.type='button';
@@ -1701,39 +1701,53 @@ var planOpen=(function(){
       var cost=tr.insertCell();cost.className='n';
       if(days){var d=tr.insertCell();d.className='n';d.textContent=f0(g)}
       paint.push(function(){
-        var got=0,left=0;g.items.forEach(function(it,n){var on=!!it.got;boxes[n].i.checked=on;boxes[n].l.classList.toggle('got',on);if(on)got++;else left+=it.cost});
-        if(all){all.i.checked=got===g.items.length;all.i.indeterminate=got>0&&got<g.items.length}
+        var got=0,on=0,left=0;g.items.forEach(function(it,n){
+          var x=boxes[n];x.i.checked=!!(it.got||it.sel);x.l.classList.toggle('got',!!it.got);
+          x.i.setAttribute('aria-label',g.label+(it.name?' on '+it.name:'')+(it.got?', completed':''));
+          if(it.got)got++;else left+=it.cost;if(it.got||it.sel)on++;
+        });
+        if(all){all.i.checked=on===g.items.length;all.i.indeterminate=on>0&&on<g.items.length;all.l.classList.toggle('got',got===g.items.length)}
         tr.classList.toggle('done',got===g.items.length);
-        cost.textContent=got===g.items.length?'Bought':f(left)+(got?' left':'');
+        cost.textContent=got===g.items.length?'Completed':f(left)+(got?' left':'');
       });
     });
     return t;
   }
+  /* Commands for what is ticked, or for everything under Buy these now when nothing is. */
   function drawCommands(){
     var box=$('pl-cmds');if(!box)return;box.textContent='';
-    var todo=items('buy').filter(function(it){return !it.got}),c=P.commands(todo),shop=todo.some(function(it){return it.shop});
-    if(!todo.length){box.appendChild(el('p','pn-note','Everything here is bought. Update Spheres to spend when you have more, then press Make plan.'));return}
-    if(c.length)box.appendChild(el('h2','wh',c.length>1?'Commands, one message each':'Command'));
-    c.forEach(function(x){
-      var d=el('div','plcmd'),b=el('button','ghost','Copy');b.type='button';
-      b.setAttribute('aria-label','Copy command for '+plural(x.n,'character','characters'));
-      b.addEventListener('click',function(){copyText(x.text,function(){b.textContent='Copied'})});
-      d.appendChild(el('code','',x.text));d.appendChild(b);box.appendChild(d);
-    });
-    if(shop)box.appendChild(el('p','pn-note','Buy the $shop upgrades from the $shop message in Discord.'));
+    var all=items('buy').concat(items('later')),sel=all.filter(function(it){return it.sel&&!it.got}),todo=sel.length?sel:items('buy').filter(function(it){return !it.got});
+    var low=items('later').some(function(it){return it.sel&&!it.got})||!plan.buy.length;
+    $(low?'pl-later':'pl-buy').appendChild(box);
+    if(!todo.length){if(plan.buy.length)box.appendChild(el('p','pn-note','Everything under Buy these now is completed. Update Spheres to spend when you have more, then press Make plan.'));return}
+    var c=P.commands(todo),shop=todo.filter(function(it){return it.shop}),cost=todo.reduce(function(a,it){return a+it.cost},0),have=n('pl-sp',0);
+    box.appendChild(el('h2','wh',(sel.length?'Commands for what you ticked':'Commands for everything above')));
+    box.appendChild(el('p','pn-note','Costs '+f(cost)+' spheres.'+(cost>have?' You have '+f(have)+', so this is '+f(cost-have)+' too many.':'')+(c.length>1?' Send each command as its own message.':'')));
+    function line(text,list,what,copy){
+      var d=el('div','plcmd'),done=el('button','ghost','Completed'),b;done.type='button';done.setAttribute('aria-label','Mark '+what+' as completed');
+      d.appendChild(el('code','',text));
+      if(copy){b=el('button','ghost','Copy');b.type='button';b.setAttribute('aria-label','Copy command for '+what);
+        b.addEventListener('click',function(){copyText(text,function(){b.textContent='Copied'})});d.appendChild(b)}
+      done.addEventListener('click',function(){tick(list,true);var next=$('pl-cmds').querySelector('button');if(next)next.focus()});
+      d.appendChild(done);box.appendChild(d);
+    }
+    c.forEach(function(x){line(x.text,todo.filter(function(it){return !it.shop&&x.names.indexOf(it.name)>-1}),x.n===1?x.names[0]:x.n+' characters',true)});
+    shop.forEach(function(it){for(var p in it.d)line('$shop perk '+p+' to level '+it.d[p][1]+' (buy it from the $shop message)',[it],'$shop perk '+p,false)});
   }
   function draw(){
     var out=$('pl-out');out.textContent='';paint=[];if(!plan)return;
+    var top=el('div'),low=el('div'),c=el('div');top.id='pl-buy';low.id='pl-later';c.id='pl-cmds';
+    out.appendChild(top);out.appendChild(low);top.appendChild(c);out=top;
     if(plan.buy.length){
       out.appendChild(el('p','plsum','Buy these now for '+f(plan.budget-plan.left)+' spheres. You keep '+f(plan.left)+'.'));
-      out.appendChild(el('p','pn-note','Tick each one as you buy it.'));
+      out.appendChild(el('p','pn-note','Tick the ones you want to buy first, and the commands change to match.'));
       out.appendChild(table(plan.buy));
       if(plan.goal==='s')out.appendChild(el('p','pn-note','Upgrades earn you about '+f(plan.from)+' spheres a day before this, and about '+f(plan.to)+' after it.'));
-      var c=el('div');c.id='pl-cmds';out.appendChild(c);
     }
+    out=low;
     if(plan.later.length){
       out.appendChild(el('h2','wh pn-h',plan.goal==='s'?'Save for these next':'Save for this next'));
-      out.appendChild(el('p','pn-note',(plan.need?'You need '+f(plan.need)+' more spheres for the first one.':'')+(plan.rest?' Finishing the rest costs '+f(plan.rest)+'.':'')+(plan.buy.length?'':' Tick each one as you buy it.')));
+      out.appendChild(el('p','pn-note',(plan.need?'You need '+f(plan.need)+' more spheres for the first one.':'')+(plan.rest?' Finishing the rest costs '+f(plan.rest)+'.':'')+(plan.buy.length?'':' Tick the ones you want to buy, and the commands change to match.')));
       out.appendChild(table(plan.later));
     }else if(plan.goal==='p')out.appendChild(el('p','pn-note','That finishes these perks on every character.'));
     refresh();
@@ -1757,19 +1771,30 @@ var planOpen=(function(){
     plan={goal:goal,buy:q.buy,later:q.later,budget:budget,left:q.left,need:q.need,rest:q.rest||0,from:q.from?q.from.total:0,to:q.to||0};
     $('pl-status').textContent='';keep();draw();
   }
-  /* ---- ticking what was bought ---- */
+  /* ---- ticking what to buy, and marking it completed ---- */
   function clash(a,b){if(a.shop!==b.shop||a.name!==b.name)return false;for(var p in a.d)if(b.d[p])return true;return false}
-  function tick(list,on){
+  /* A level needs the ones below it, so level 4 brings level 3 along, and dropping 3 also drops 4. */
+  function chain(list,on,has){
     var every=items('buy').concat(items('later')),todo=[];
-    /* A level needs the ones below it, so ticking level 4 also ticks level 3, and unticking 3 also unticks 4. */
     function want(it){
-      if(!!it.got===on||todo.indexOf(it)>-1)return;todo.push(it);
+      if(has(it)===on||todo.indexOf(it)>-1)return;todo.push(it);
       var at=every.indexOf(it);every.forEach(function(o,i){if((on?i<at:i>at)&&clash(it,o))want(o)});
     }
-    list.forEach(want);
+    list.forEach(want);return todo;
+  }
+  function pick(list,on){
+    /* Unticking clears ticks first. With only completed ones left, it puts those back. */
+    var open=list.filter(function(it){return it.sel&&!it.got});
+    if(!on&&!open.length){tick(list,false);return}
+    chain(on?list:open,on,function(it){return on?!!(it.got||it.sel):!!it.sel&&!it.got}).forEach(function(it){it.sel=on?1:0});
+    refresh();keep();
+  }
+  function tick(list,on){
+    var todo=chain(list,on,function(it){return !!it.got});
+    if(!on)items('buy').concat(items('later')).forEach(function(o){if(todo.some(function(it){return clash(it,o)}))o.sel=0});
     var have=n('pl-sp',0);
     todo.forEach(function(it){
-      if(on){it.paid=Math.min(have,it.cost);have-=it.paid;it.got=1}else{have+=it.paid||0;it.got=0}
+      it.sel=0;if(on){it.paid=Math.min(have,it.cost);have-=it.paid;it.got=1}else{have+=it.paid||0;it.got=0}
     });
     $('pl-sp').value=have;write(todo,on);refresh();keep();describe();save();
   }
