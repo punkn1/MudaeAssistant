@@ -236,6 +236,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <button type="button" class="tab" role="tab" id="t-sort" aria-selected="false" aria-controls="tab-sort">Sorter</button>
 <button type="button" class="tab" role="tab" id="t-trade" aria-selected="false" aria-controls="tab-trade">Trades</button>
 <button type="button" class="tab" role="tab" id="t-pins" aria-selected="false" aria-controls="tab-pins">Pin Trades</button>
+<button type="button" class="tab" role="tab" id="t-crop" aria-selected="false" aria-controls="tab-crop">Cropper</button>
 </div>
 </header>
 
@@ -498,6 +499,12 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="row"><button type="button" id="pn-done">Trade complete</button><button type="button" id="pn-undo" class="ghost" hidden>Undo</button><span class="status" id="pn-donemsg" role="status"></span></div>
 <p class="status">The number after the x is how many of that pin someone owns, so x2 means one spare. Only pins with 2 or more are offered, and each is given once because a missing pin only needs one copy. If one side has more matches than the other, the lowest pin numbers are picked first so both sides trade the same amount. Click a pin to add it to or take it off the trade.</p>
 </section>
+
+<section id="tab-crop" role="tabpanel" aria-labelledby="t-crop" hidden>
+<p class="sub">Paste pictures, pick a size, then drag and zoom to line up each crop. Pictures stay in your browser and aren't uploaded.</p>
+<iframe id="cr-frame" title="Picture cropper" allow="clipboard-write" style="display:block;width:100%;height:860px;border:0"></iframe>
+<p class="status" id="cr-msg" role="status"></p>
+</section>
 </main>
 <div class="mback" id="bk-modal" hidden>
 <div class="mdlg bkdlg" role="dialog" aria-modal="true" aria-labelledby="bk-h">
@@ -564,13 +571,25 @@ copyBtn.addEventListener("click",function(){
 });
 (function(){
 var $=function(id){return document.getElementById(id)};
-var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins']];
-function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on});if(id==='t-trade'&&typeof renderTrades==='function')renderTrades()}
+var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins'],['t-crop','tab-crop']];
+function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on});if(id==='t-trade'&&typeof renderTrades==='function')renderTrades();if(id==='t-crop'&&!$('cr-frame').getAttribute('src'))$('cr-frame').src='cropper.html#embed'}
 tabs.forEach(function(t){
   $(t[0]).addEventListener('click',function(){show(t[0])});
   $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);$(o).focus()}});
 });
 show('t-fmt');
+
+/* ---- Cropper: a separate file, cropper.html, loaded the first time the tab is opened ---- */
+$('t-crop').addEventListener('click',function(){try{$('cr-frame').contentWindow.focus()}catch(e){}});
+$('cr-frame').addEventListener('load',function(){
+  if(!this.getAttribute('src'))return;
+  var ok=true;try{ok=!!this.contentWindow.addPictures}catch(e){}
+  this.hidden=!ok;$('cr-msg').textContent=ok?'':'The cropper could not load. Make sure cropper.html is uploaded next to index.html, then reload this page.';
+});
+document.addEventListener('paste',function(e){
+  if($('tab-crop').hidden||!e.clipboardData||!e.clipboardData.files.length)return;
+  try{$('cr-frame').contentWindow.addPictures(Array.prototype.slice.call(e.clipboardData.files));e.preventDefault()}catch(x){}
+});
 
 /* ---- Pin Trades ---- */
 (function(){
