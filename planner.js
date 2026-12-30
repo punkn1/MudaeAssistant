@@ -121,7 +121,7 @@ function planSpheres(chars,shop,budget,o){
     if(hasShop)[2,5,9,10].forEach(function(p){
       if(shop[p-1]>=10)return;
       shop[p-1]++;var gain=income(a,shop,o).total-now;shop[p-1]--;
-      cand({shop:p,label:'$shop perk '+p+' to level '+(shop[p-1]+1),cost:SHOPSTEP*(shop[p-1]+1),gain:gain});
+      cand({shop:p,level:shop[p-1]+1,label:'$shop perk '+p+' to level '+(shop[p-1]+1),cost:SHOPSTEP*(shop[p-1]+1),gain:gain});
     });
     if(!best)break;
     if(!over&&best.cost>left){over=true;need=best.cost-left}
@@ -141,34 +141,52 @@ function planSpheres(chars,shop,budget,o){
   return {buy:buy,later:later,left:left,need:need,from:start,to:bought?bought.total:start.total,after:bought||null};
   function cand(m){if(m.gain<.01)return;m.r=m.gain/m.cost;if(!best||m.r>best.r*1.0000001)best=m}
 }
-function row(m){return {label:m.label,shop:m.shop||0,names:[],cost:0,gain:0}}
-function put(g,m){if(m.c)g.names.push(m.c.name);g.cost+=m.cost;g.gain+=m.gain}
+/* A row of the plan holds one item per character (or one $shop level). d says which perks change: {perk:[from,to]}. */
+function row(m){return {label:m.label,shop:m.shop||0,items:[],cost:0,gain:0}}
+function put(g,m){
+  var d={};
+  if(m.c)m.lv.forEach(function(l,i){if(l>m.c.lv[i])d[i+1]=[m.c.lv[i],l]});else d[m.shop]=[m.level-1,m.level];
+  g.items.push({name:m.c?m.c.name:'',shop:!m.c,d:d,cost:m.cost});g.cost+=m.cost;g.gain+=m.gain;
+}
 
 /* Perks the player picked, in their order. deep: finish one character before the next. */
 function planPicked(chars,perks,budget,deep){
   chars=chars.map(function(c){return {name:c.name,id:c.id,lv:c.lv.slice()}});
   var buy=[],left=budget,next=null,rest=0;
+  function add(list,c,p,from,to,cost){
+    var label='Perk '+p+(p<6?' to level '+to:''),g=list[list.length-1],d={};d[p]=[from,to];
+    if(!g||g.label!==label)list.push(g={label:label,shop:0,items:[],cost:0});
+    g.items.push({name:c.name,shop:false,d:d,cost:cost});g.cost+=cost;
+  }
   function each(c,p){
+    var from=c.lv[p-1],cost=0;
     while(c.lv[p-1]<maxLv(p)){
-      var cost=lvCost(p,c.lv[p-1]+1);
-      if(next||cost>left){if(!next)next={name:c.name,perk:p,level:c.lv[p-1]+1,cost:cost,need:cost-left};rest+=costTo(p,c.lv[p-1],maxLv(p));return}
-      c.lv[p-1]++;left-=cost;
-      var l=c.name+'|'+p,g=buy[buy.length-1];
-      if(!g||g.key!==l)buy.push(g={key:l,name:c.name,perk:p,cost:0});
-      g.level=c.lv[p-1];g.cost+=cost;
+      var x=lvCost(p,c.lv[p-1]+1);
+      if(next||x>left){
+        rest+=costTo(p,c.lv[p-1],maxLv(p));
+        if(!next){next=[];next.need=x-left;add(next,c,p,c.lv[p-1],c.lv[p-1]+1,x)}
+        break;
+      }
+      c.lv[p-1]++;left-=x;cost+=x;
     }
+    if(cost)add(buy,c,p,from,c.lv[p-1],cost);
   }
   if(deep)chars.forEach(function(c){perks.forEach(function(p){each(c,p)})});
   else perks.forEach(function(p){chars.forEach(function(c){each(c,p)})});
-  return {buy:buy,left:left,next:next,rest:rest,after:buy.length?{chars:chars}:null};
+  return {buy:buy,later:next||[],left:left,need:next?next.need:null,rest:rest,after:buy.length?{chars:chars}:null};
 }
 
-/* What changed between two lists -> commands, one per set of perks, each short enough for Discord. */
-function commands(before,after,limit){
-  var by={},order=[];limit=limit||2000;
-  before.forEach(function(c,i){
-    var s='';after[i].lv.forEach(function(l,k){for(var x=c.lv[k];x<l;x++)s+='$'+(k+1)});
-    if(!s)return;if(!by[s]){by[s]=[];order.push(s)}by[s].push(c.name);
+/* Items still to buy -> commands, one per set of perks, each short enough for Discord. */
+function commands(items,limit){
+  var who={},names=[],by={},order=[];limit=limit||2000;
+  items.forEach(function(it){
+    if(it.shop)return;
+    if(!who['$'+it.name]){who['$'+it.name]=empty();names.push(it.name)}
+    for(var p in it.d)who['$'+it.name][p-1]+=it.d[p][1]-it.d[p][0];
+  });
+  names.forEach(function(n){
+    var s='';who['$'+n].forEach(function(l,k){for(var x=0;x<l;x++)s+='$'+(k+1)});
+    if(!by[s]){by[s]=[];order.push(s)}by[s].push(n);
   });
   var out=[];
   order.forEach(function(s){

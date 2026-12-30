@@ -148,6 +148,13 @@ p.status{margin:0 0 16px}
 .plt .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .plt th:last-child,.plt td:last-child{padding-right:0}
 .plt small{display:block;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.plb{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+.plb label{display:inline-flex;align-items:center;gap:6px;margin:0;padding:3px 0;font-weight:400;font-size:.9rem;cursor:pointer;overflow-wrap:anywhere}
+.plb label.got{color:var(--muted);text-decoration:line-through}
+.plb input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--accent)}
+.plb .plall{font-weight:600}
+.plb button{padding:3px 10px;font-size:.85rem}
+.plt tr.done td{color:var(--muted)}
 .plsum{font-size:1.1rem;font-weight:600;margin:0 0 12px}
 .plcmd{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
 .plcmd code{flex:1;min-width:0;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:.85rem;overflow-wrap:anywhere;max-height:120px;overflow:auto}
@@ -475,11 +482,11 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 </div>
 <div class="row"><button id="pl-go" type="button">Make plan</button><button id="pl-clr" type="button" class="ghost">Clear</button><span class="status" id="pl-status" role="status"></span></div>
 <div id="pl-out"></div>
-<div class="row" id="pl-donerow" hidden><button id="pl-done" type="button" class="ghost">I bought these</button><button id="pl-undo" type="button" class="ghost" hidden>Undo</button><span class="status" id="pl-donemsg" role="status"></span></div>
 <h2 class="wh pn-h">How the plan is made</h2>
 <ul class="perknotes">
 <li>Perks 1 to 5 cost 200, 400, 600, 800, 1,000 and 2,000 spheres per level. Perks 6 to 10 cost 1,000 each, so a full upgrade is 30,000. Each $shop level costs 4,000 more than the one before.</li>
 <li>Earn the most spheres puts the upgrade that earns back its cost fastest first. When the best one costs more than you have left, the plan stops and tells you what to save for.</li>
+<li>Tick an upgrade when you buy it. Your list, $shop levels and spheres above change to match, and unticking puts them back. The plan and its ticks stay here until you make a new one.</li>
 <li>It counts perks 5, 8, 9 and 10, and $shop perks 2, 5, 9 and 10. The others give keys, kakera or spawns, not spheres. For those, use Perks I choose.</li>
 <li>Days to earn back are estimates. They use average $oq and $ot results and treat every character as equally likely to be rolled. Perk 5 spheres from normal kakera buttons are not counted.</li>
 </ul>
@@ -674,7 +681,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="mrow"><button type="button" class="ghost" id="bk-close">Close</button></div>
 </div>
 </div>
-<script src="planner.js?v=1"></script>
+<script src="planner.js?v=2"></script>
 <script>
 var inp=document.getElementById("in"),out=document.getElementById("out"),fmt=document.getElementById("fmt"),clr=document.getElementById("clr"),copyBtn=document.getElementById("copy"),status=document.getElementById("status");
 
@@ -1633,7 +1640,7 @@ upIn.addEventListener('input',upReset);
 
 /* ---------- Sphere planner: the page. The math is in planner.js ---------- */
 var planOpen=(function(){
-  var P=window.SpherePlanner,KEY='mudae-planner',order=[],goal='s',plan=null,undo=null;
+  var P=window.SpherePlanner,KEY='mudae-planner',PKEY='mudae-planner-plan',order=[],goal='s',plan=null,paint=[];
   var ids=['pl-in','pl-shop','pl-sp','pl-rolled','pl-clicks'];
   function n(id,d){var v=parseInt($(id).value,10);return isNaN(v)||v<0?d:v}
   function f(x){return Math.round(x).toLocaleString('en-US')}
@@ -1666,81 +1673,118 @@ var planOpen=(function(){
     var s=readShop();
     $('pl-shread').textContent=!s?'':s.lv?'All 10 $shop levels read.':'Found '+s.n+' of 10 levels. Paste the whole $shop message, or $shop is left out of the plan.';
   }
-  /* ---- results ---- */
-  function table(heads,rows){
-    var t=el('table','plt'),h=t.createTHead().insertRow(),b=t.createTBody();
-    heads.forEach(function(x,i){var c=el('th',i?'n':'',x);c.scope='col';h.appendChild(c)});
-    rows.forEach(function(r){var tr=b.insertRow();r.forEach(function(x,i){
-      var c=tr.insertCell();if(i)c.className='n';
-      if(i)c.textContent=x;else{c.appendChild(document.createTextNode(x[0]));if(x[1])c.appendChild(el('small','',x[1]))}
-    })});
+  /* ---- results. PLAN is saved with its ticks, because a plan can take days to buy ---- */
+  function f0(g){var d=g.cost/g.gain;return d<1.5?'1 day':f(d)+' days'}
+  function names(it){return it.name||'Bought'}
+  function keep(){try{if(plan)localStorage.setItem(PKEY,JSON.stringify(plan));else localStorage.removeItem(PKEY)}catch(e){}}
+  function items(k){return [].concat.apply([],plan[k].map(function(g){return g.items}))}
+  function table(rows){
+    var t=el('table','plt'),h=t.createTHead().insertRow(),b=t.createTBody(),days=plan.goal==='s';
+    ['Upgrade','Spheres'].concat(days?['Earns back in']:[]).forEach(function(x,i){var c=el('th',i?'n':'',x);c.scope='col';h.appendChild(c)});
+    rows.forEach(function(g){
+      var tr=b.insertRow(),c=tr.insertCell(),box=el('div','plb'),many=g.items.length>1,boxes=[],all;
+      c.appendChild(el('div','',g.label+(many?' on '+g.items.length+' characters':'')));c.appendChild(box);
+      function check(text,cls,on){
+        var l=el('label',cls),i=document.createElement('input');i.type='checkbox';
+        i.addEventListener('change',function(){on(i.checked)});l.appendChild(i);l.appendChild(document.createTextNode(text));
+        return {l:l,i:i};
+      }
+      if(many){all=check('All','plall',function(on){tick(g.items,on)});all.i.setAttribute('aria-label',g.label+', all characters bought');box.appendChild(all.l)}
+      g.items.forEach(function(it,n){
+        var x=check(names(it),'',function(on){tick([it],on)});x.i.setAttribute('aria-label',g.label+(it.name?' on '+it.name:'')+' bought');
+        x.l.hidden=many&&n>=12;boxes.push(x);box.appendChild(x.l);
+      });
+      if(g.items.length>12){var more=el('button','ghost','Show '+(g.items.length-12)+' more');more.type='button';
+        more.addEventListener('click',function(){boxes.forEach(function(x){x.l.hidden=false});boxes[12].i.focus();more.remove()});box.appendChild(more)}
+      var cost=tr.insertCell();cost.className='n';
+      if(days){var d=tr.insertCell();d.className='n';d.textContent=f0(g)}
+      paint.push(function(){
+        var got=0,left=0;g.items.forEach(function(it,n){var on=!!it.got;boxes[n].i.checked=on;boxes[n].l.classList.toggle('got',on);if(on)got++;else left+=it.cost});
+        if(all){all.i.checked=got===g.items.length;all.i.indeterminate=got>0&&got<g.items.length}
+        tr.classList.toggle('done',got===g.items.length);
+        cost.textContent=got===g.items.length?'Bought':f(left)+(got?' left':'');
+      });
+    });
     return t;
   }
-  function names(a){return a.length>12?a.slice(0,12).join(', ')+' and '+(a.length-12)+' more':a.join(', ')}
-  function days(g){var d=g.cost/g.gain;return d<1.5?'1 day':f(d)+' days'}
-  function line(g){return [[g.label+(g.names.length>1?' on '+g.names.length+' characters':''),names(g.names)],f(g.cost),days(g)]}
-  function commandsOut(out,before,after,shopRows){
-    var c=P.commands(before,after);if(!c.length&&!shopRows.length)return;
-    out.appendChild(el('h2','wh',c.length>1?'Commands, one message each':'Command'));
+  function drawCommands(){
+    var box=$('pl-cmds');if(!box)return;box.textContent='';
+    var todo=items('buy').filter(function(it){return !it.got}),c=P.commands(todo),shop=todo.some(function(it){return it.shop});
+    if(!todo.length){box.appendChild(el('p','pn-note','Everything here is bought. Update Spheres to spend when you have more, then press Make plan.'));return}
+    if(c.length)box.appendChild(el('h2','wh',c.length>1?'Commands, one message each':'Command'));
     c.forEach(function(x){
       var d=el('div','plcmd'),b=el('button','ghost','Copy');b.type='button';
       b.setAttribute('aria-label','Copy command for '+plural(x.n,'character','characters'));
       b.addEventListener('click',function(){copyText(x.text,function(){b.textContent='Copied'})});
-      d.appendChild(el('code','',x.text));d.appendChild(b);out.appendChild(d);
+      d.appendChild(el('code','',x.text));d.appendChild(b);box.appendChild(d);
     });
-    if(shopRows.length)out.appendChild(el('p','pn-note','Buy the $shop upgrades from the $shop message in Discord.'));
+    if(shop)box.appendChild(el('p','pn-note','Buy the $shop upgrades from the $shop message in Discord.'));
   }
-  function clearOut(){plan=null;$('pl-out').textContent='';$('pl-status').textContent='';$('pl-done').hidden=true;$('pl-donerow').hidden=!undo;if(!undo)$('pl-donemsg').textContent=''}
+  function draw(){
+    var out=$('pl-out');out.textContent='';paint=[];if(!plan)return;
+    if(plan.buy.length){
+      out.appendChild(el('p','plsum','Buy these now for '+f(plan.budget-plan.left)+' spheres. You keep '+f(plan.left)+'.'));
+      out.appendChild(el('p','pn-note','Tick each one as you buy it.'));
+      out.appendChild(table(plan.buy));
+      if(plan.goal==='s')out.appendChild(el('p','pn-note','Upgrades earn you about '+f(plan.from)+' spheres a day before this, and about '+f(plan.to)+' after it.'));
+      var c=el('div');c.id='pl-cmds';out.appendChild(c);
+    }
+    if(plan.later.length){
+      out.appendChild(el('h2','wh pn-h',plan.goal==='s'?'Save for these next':'Save for this next'));
+      out.appendChild(el('p','pn-note',(plan.need?'You need '+f(plan.need)+' more spheres for the first one.':'')+(plan.rest?' Finishing the rest costs '+f(plan.rest)+'.':'')+(plan.buy.length?'':' Tick each one as you buy it.')));
+      out.appendChild(table(plan.later));
+    }else if(plan.goal==='p')out.appendChild(el('p','pn-note','That finishes these perks on every character.'));
+    refresh();
+  }
+  function refresh(){paint.forEach(function(x){x()});drawCommands()}
   function make(){
-    undo=null;$('pl-undo').hidden=true;$('pl-donemsg').textContent='';clearOut();
-    var r=read(),s=readShop(),out=$('pl-out'),shop=s&&s.lv;
-    function stop(t){$('pl-status').textContent=t}
+    var r=read(),s=readShop(),shop=s&&s.lv,q;
+    function stop(t){plan=null;keep();draw();$('pl-status').textContent=t}
     if(!r.own.length&&!(shop&&goal==='s'))return stop('Paste your wishlist first.');
     if($('pl-sp').value==='')return stop('Enter how many spheres you have.');
-    var budget=n('pl-sp',0),q,done;
+    var budget=n('pl-sp',0);
     if(goal==='s'){
       var N=r.own.length,R=Math.min(n('pl-rolled',N),N);
       q=P.planSpheres(r.own,shop||null,budget,{p:N?R/N:0,rolls:R,clicks:n('pl-clicks',40),bonus:n('pl-bonus',0)});
       if(!q.buy.length&&!q.later.length)return stop('Nothing left that would earn you more spheres.');
-      if(q.buy.length){
-        out.appendChild(el('p','plsum','Buy these now for '+f(budget-q.left)+' spheres. You keep '+f(q.left)+'.'));
-        out.appendChild(table(['Upgrade','Spheres','Earns back in'],q.buy.map(line)));
-        out.appendChild(el('p','pn-note','Upgrades earn you about '+f(q.from.total)+' spheres a day now, and about '+f(q.to)+' after this.'));
-        commandsOut(out,r.own,q.after.chars,q.buy.filter(function(g){return g.shop}));
-      }
-      if(q.later.length){
-        out.appendChild(el('h2','wh pn-h','Save for these next'));
-        if(q.need)out.appendChild(el('p','pn-note','You need '+f(q.need)+' more spheres for the first one.'));
-        out.appendChild(table(['Upgrade','Spheres','Earns back in'],q.later.map(line)));
-      }
     }else{
       if(!order.length)return stop('Choose at least one perk.');
       q=P.planPicked(r.own,order,budget,$('pl-deep').checked);
-      if(!q.buy.length&&!q.next)return stop('These characters already have those perks at the highest level.');
-      if(q.buy.length){
-        out.appendChild(el('p','plsum','Buy these now for '+f(budget-q.left)+' spheres. You keep '+f(q.left)+'.'));
-        out.appendChild(table(['Upgrade','Spheres'],q.buy.map(function(g){return [[g.name,'Perk '+g.perk+(g.perk<6?' to level '+g.level:'')],f(g.cost)]})));
-        commandsOut(out,r.own,q.after.chars,[]);
-      }
-      if(q.next)out.appendChild(el('p','pn-note','Next: perk '+q.next.perk+(q.next.perk<6?' to level '+q.next.level:'')+' on '+q.next.name+' for '+f(q.next.cost)+' spheres. You need '+f(q.next.need)+' more. Finishing the rest costs '+f(q.rest)+'.'));
-      else out.appendChild(el('p','pn-note','That finishes these perks on every character.'));
+      if(!q.buy.length&&!q.later.length)return stop('These characters already have those perks at the highest level.');
     }
-    if(q.buy.length){plan={before:r.own,after:q.after,left:q.left};$('pl-done').hidden=false;$('pl-donerow').hidden=false}
+    plan={goal:goal,buy:q.buy,later:q.later,budget:budget,left:q.left,need:q.need,rest:q.rest||0,from:q.from?q.from.total:0,to:q.to||0};
+    $('pl-status').textContent='';keep();draw();
   }
-  /* Write the bought levels back into the pasted text, so the next plan starts from there. */
-  function bought(){
-    if(!plan)return;
-    undo={i:$('pl-in').value,s:$('pl-shop').value,sp:$('pl-sp').value};
-    var rows=undo.i.split(/\r?\n/);
-    plan.after.chars.forEach(function(c,i){
-      if(String(c.lv)===String(plan.before[i].lv))return;
-      rows[c.id]=P.parseLine(rows[c.id]).head+' \u00b7 '+f(P.spent(c.lv))+' sp - '+P.showPerks(c.lv);
+  /* ---- ticking what was bought ---- */
+  function clash(a,b){if(a.shop!==b.shop||a.name!==b.name)return false;for(var p in a.d)if(b.d[p])return true;return false}
+  function tick(list,on){
+    var every=items('buy').concat(items('later')),todo=[];
+    /* A level needs the ones below it, so ticking level 4 also ticks level 3, and unticking 3 also unticks 4. */
+    function want(it){
+      if(!!it.got===on||todo.indexOf(it)>-1)return;todo.push(it);
+      var at=every.indexOf(it);every.forEach(function(o,i){if((on?i<at:i>at)&&clash(it,o))want(o)});
+    }
+    list.forEach(want);
+    var have=n('pl-sp',0);
+    todo.forEach(function(it){
+      if(on){it.paid=Math.min(have,it.cost);have-=it.paid;it.got=1}else{have+=it.paid||0;it.got=0}
     });
-    $('pl-in').value=rows.join('\n');
-    if(plan.after.shop&&undo.s.trim()){var k=0;$('pl-shop').value=undo.s.replace(/[*`]/g,'').replace(/\[\s*(?:LVL\s*\d+|MAX)\s*\]/gi,function(m){var l=plan.after.shop[k++];return l>=10?'[MAX]':'[LVL '+l+']'})}
-    $('pl-sp').value=plan.left;
-    clearOut();$('pl-undo').hidden=false;$('pl-donerow').hidden=false;
-    $('pl-donemsg').textContent='Your list and spheres above are updated.';describe();save();
+    $('pl-sp').value=have;write(todo,on);refresh();keep();describe();save();
+  }
+  /* Put the levels into the pasted text, so the next plan starts from there. */
+  function write(todo,on){
+    var by={},shop={};
+    todo.forEach(function(it){var o=it.shop?shop:(by['$'+norm(it.name)]=by['$'+norm(it.name)]||{});
+      for(var p in it.d)o[p]=o[p]===undefined?it.d[p][on?1:0]:Math[on?'max':'min'](o[p],it.d[p][on?1:0])});
+    function set(l,to){return to===undefined?l:Math[on?'max':'min'](l,to)}
+    $('pl-in').value=$('pl-in').value.split(/\r?\n/).map(function(raw){
+      if(!raw.trim())return raw;
+      var r=P.parseLine(raw),o=by['$'+norm(nameOnly(r.head))];if(!o)return raw;
+      var lv=r.lv.map(function(l,i){return set(l,o[i+1])}),sp=P.spent(lv);
+      return r.head+(sp?' \u00b7 '+f(sp)+' sp - '+P.showPerks(lv):'');
+    }).join('\n');
+    var s=readShop();
+    if(s&&s.lv&&Object.keys(shop).length){var k=0;$('pl-shop').value=$('pl-shop').value.replace(/[*`]/g,'').replace(/\[\s*(?:LVL\s*\d+|MAX)\s*\]/gi,function(){var l=set(s.lv[k],shop[++k]);return l>=10?'[MAX]':'[LVL '+l+']'})}
   }
   /* ---- controls ---- */
   function sync(){
@@ -1752,7 +1796,7 @@ var planOpen=(function(){
       b.textContent=(i+1)+(at>-1&&order.length>1?' ('+['1st','2nd','3rd'].concat(['4th','5th','6th','7th','8th','9th','10th'])[at]+')':'');
     });
   }
-  function changed(){undo=null;$('pl-undo').hidden=true;clearOut();save()}
+  function changed(){save();$('pl-status').textContent=plan?'Press Make plan to update the plan below.':''}
   for(var i=1;i<=10;i++)(function(p){
     var b=el('button','perk',p);b.type='button';
     b.addEventListener('click',function(){var at=order.indexOf(p);if(at>-1)order.splice(at,1);else order.push(p);sync();changed()});
@@ -1773,12 +1817,8 @@ var planOpen=(function(){
   })});
   $('pl-bonus').addEventListener('input',function(){changed();var b=$('sv-bonus');b.value=this.value;b.dispatchEvent(new Event('input'))});
   $('pl-go').addEventListener('click',make);
-  $('pl-clr').addEventListener('click',function(){ids.forEach(function(i){$(i).value=''});changed();describe();$('pl-in').focus()});
-  $('pl-done').addEventListener('click',bought);
-  $('pl-undo').addEventListener('click',function(){
-    $('pl-in').value=undo.i;$('pl-shop').value=undo.s;$('pl-sp').value=undo.sp;undo=null;
-    clearOut();$('pl-undo').hidden=true;$('pl-donerow').hidden=false;$('pl-donemsg').textContent='Undone.';describe();save();
-  });
+  $('pl-clr').addEventListener('click',function(){ids.forEach(function(i){$(i).value=''});plan=null;keep();draw();changed();describe();$('pl-in').focus()});
+  try{var sv=JSON.parse(localStorage.getItem(PKEY)||'null');if(sv&&Array.isArray(sv.buy)&&Array.isArray(sv.later)){plan=sv;draw()}}catch(e){plan=null;draw()}
   sync();describe();
   return function(){$('pl-bonus').value=$('sv-bonus').value};
 })();
