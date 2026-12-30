@@ -1,0 +1,184 @@
+/* Sphere upgrade planner: the math. The page part is in index.html (search for "Sphere planner").
+   Costs and effects per level are Mudae's. How often things happen, and what a $oq or $ot is worth, are estimates. */
+(function(root){
+'use strict';
+var COST=[200,400,600,800,1000,2000],UNLOCK=1000,SHOPSTEP=4000;
+var P5=[0,3,6,9,12,15,19],P5FULL=23;           /* spheres per kakera button at each perk 5 level, and when fully upgraded */
+var WORTH=[[10,.5958],[20,.2410],[35,.0788],[76,.0298],[55,.0267],[104,.0145],[90,.0099],[150,.0031],[500,.0004]]; /* perk 9 buttons: spheres, how often */
+var OQ=356,OQCLICKS=10,OT=835,OTCLICKS=21;     /* average $oq and $ot, and how many spheres you click in one */
+var MEGA=WORTH.reduce(function(a,w){return a+w[0]*w[1]},0);
+
+function maxLv(p){return p<=5?6:1}
+function lvCost(p,next){return p<=5?COST[next-1]:UNLOCK}
+function costTo(p,from,to){var s=0;for(var l=from+1;l<=to;l++)s+=lvCost(p,l);return s}
+function empty(){return [0,0,0,0,0,0,0,0,0,0]}
+function spent(lv){return lv.reduce(function(a,l,i){return a+costTo(i+1,0,l)},0)}
+function isFull(lv){return lv.every(function(l,i){return l>=maxLv(i+1)})}
+function clamp(x){return Math.max(0,Math.min(1,x))}
+
+/* "5 (x5), 6, 8" or "Full" -> levels. null when it is not a perk list. */
+function parsePerks(t){
+  t=t.trim();
+  if(/^full$/i.test(t))return [6,6,6,6,6,1,1,1,1,1];
+  var lv=empty(),bits=t.split(',');
+  for(var i=0;i<bits.length;i++){
+    var m=bits[i].trim().match(/^(10|[1-9])(?:\s*\(?\s*[x\u00d7]\s*(\d)\s*\)?)?$/i);if(!m)return null;
+    var p=+m[1];lv[p-1]=Math.min(maxLv(p),lv[p-1]+(m[2]?+m[2]:1));
+  }
+  return lv;
+}
+function showPerks(lv){
+  if(isFull(lv))return 'Full';
+  return lv.map(function(l,i){return l?(i+1)+(l>1?' (x'+l+')':''):''}).filter(Boolean).join(', ');
+}
+/* One pasted line -> {head, sp, lv, owned}. Lines without spheres keep empty levels. */
+function parseLine(line){
+  var m=line.replace(/[*`]/g,'').match(/^(.*?)\s*\u00b7\s*([\d][\d.,]*)\s*(?:<?:?sp(?:\w*:\d+>|:)?)\s*(?:[-\u2013\u2014]\s*(.*))?$/i);
+  var o={head:line.trim(),sp:null,lv:empty(),bad:false,owned:line.indexOf('\u2705')>-1};
+  if(m){
+    o.head=m[1].trim();o.sp=parseInt(m[2].replace(/[.,]/g,''),10);
+    var lv=m[3]?parsePerks(m[3]):null;
+    if(lv){o.lv=lv;o.bad=spent(lv)!==o.sp}else o.bad=o.sp>0;
+  }
+  return o;
+}
+/* $shop text -> {lv:[10 levels], sp}. lv is null when the ten levels are not all there. */
+function parseShop(t){
+  t=t.replace(/[*`]/g,'');
+  var tags=t.match(/\[\s*(?:LVL\s*\d+|MAX)\s*\]/gi)||[],s=t.match(/You have\s+([\d.,]+)/i);
+  return {n:tags.length,sp:s?parseInt(s[1].replace(/[.,]/g,''),10):null,
+    lv:tags.length===10?tags.map(function(x){return /max/i.test(x)?10:Math.min(10,parseInt(x.match(/\d+/)[0],10))}):null};
+}
+
+/* ---- spheres per day ---- */
+var memo={};
+function buttons(r,c,bonus){ /* best use of c clicks on r sphere buttons that come one at a time */
+  var M=memo[c+'|'+bonus],k=Math.ceil(r);
+  if(!M)M=memo[c+'|'+bonus]={T:[new Array(c+1).fill(0)],ev:WORTH.map(function(w){return (w[0]+bonus)*(1+(c-10)*.1)+(OQ+OQCLICKS*bonus)/7})}; /* 1 in 7 also gives a $oq */
+  var T=M.T,ev=M.ev;
+  while(T.length<=k){
+    var prev=T[T.length-1],row=[0];
+    for(var j=1;j<=c;j++){var v=0;for(var i=0;i<ev.length;i++)v+=WORTH[i][1]*Math.max(ev[i]+prev[j-1],prev[j]);row.push(v)}
+    T.push(row);
+  }
+  var a=T[Math.floor(r)][c],b=T[k][c];return a+(b-a)*(r-Math.floor(r));
+}
+function tally(chars){
+  var a={n9:0,n10:0,n2:0,full:0,k:[0,0,0,0,0,0,0,0]};
+  chars.forEach(function(c){count(a,c.lv,1)});return a;
+}
+function count(a,lv,d){
+  var f=isFull(lv);
+  if(lv[8])a.n9+=d;if(lv[9])a.n10+=d;if(lv[1]>=5)a.n2+=d;if(f)a.full+=d;
+  if(lv[7])a.k[f?7:lv[4]]+=d;
+}
+function income(a,shop,o){
+  var oq=OQ+OQCLICKS*o.bonus,ot=OT+OTCLICKS*o.bonus,s=shop,r={};
+  r.p9=a.n9?buttons(a.n9*o.p,10+s[8],o.bonus):0;
+  var left=o.clicks,used=0,sp=0;
+  for(var l=7;l>=0&&left>1e-9;l--){var t=Math.min(left,a.k[l]*4*o.p);sp+=t*(l===7?P5FULL:P5[l]);used+=t;left-=t}
+  r.p5=used?sp/used*(Math.min(used,40)+2*Math.max(0,used-40)):0;
+  r.s5=r.p5*s[4]*.00014*ot;
+  var n=a.n10;
+  r.p10=Math.min(n,100)*20+Math.min(Math.max(n-100,0),100)*8+Math.min(Math.max(n-200,0),100)*4+Math.max(n-300,0)*2
+    +(Math.min(n,100)*.01+Math.min(Math.max(n-100,0),400)*.005)*oq;
+  r.s10=s[9]*.0025*Math.min(a.full,120)*ot;
+  var ps=1-Math.pow(.98,o.rolls),e=0,f=1;
+  for(var k=1;k<=5;k++){e+=Math.pow(ps,k)*f;f*=clamp((a.n2-100*(k-1))/100)}
+  r.s2=e*3*s[1]*MEGA;
+  r.total=r.p9+r.p5+r.s5+r.p10+r.s10+r.s2;
+  return r;
+}
+
+/* ---- what can be bought next ---- */
+function plus(lv,to){var n=lv.slice();for(var p in to)n[p-1]=Math.max(n[p-1],to[p]);return n}
+function price(a,b){return b.reduce(function(s,l,i){return s+costTo(i+1,a[i],l)},0)}
+function moves(lv,shop){
+  var out=[];
+  function add(to,label){var n=plus(lv,to);if(price(lv,n)>0)out.push({lv:n,to:to,label:label})}
+  if(!lv[8])add({9:1},'Perk 9');
+  if(!lv[9])add({10:1},'Perk 10');
+  for(var l=1;l<=6;l++)if(l>lv[4]||!lv[7])if(l>=lv[4])add({8:1,5:l},lv[7]?'Perk 5 to level '+l:l>lv[4]?'Perk 8, and perk 5 to level '+l:'Perk 8');
+  if(shop&&shop[1]&&lv[1]<5)add({2:5},'Perk 2 to level 5');
+  add({1:6,2:6,3:6,4:6,5:6,6:1,7:1,8:1,9:1,10:1},'Fully upgrade');
+  return out;
+}
+function planSpheres(chars,shop,budget,o){
+  chars=chars.map(function(c){return {name:c.name,id:c.id,lv:c.lv.slice()}});
+  var hasShop=!!shop;shop=shop?shop.slice():empty();
+  var a=tally(chars),start=income(a,shop,o),now=start.total,buy=[],later=[],left=budget,need=null,over=false;
+  for(var step=0;step<3000&&later.length<6;step++){
+    var best=null,seen={};
+    chars.forEach(function(c){
+      var sig=c.lv.join('');if(seen[sig])return;seen[sig]=1;
+      count(a,c.lv,-1);
+      moves(c.lv,hasShop?shop:null).forEach(function(m){
+        count(a,m.lv,1);var gain=income(a,shop,o).total-now;count(a,m.lv,-1);
+        cand({c:c,lv:m.lv,label:m.label,cost:price(c.lv,m.lv),gain:gain});
+      });
+      count(a,c.lv,1);
+    });
+    if(hasShop)[2,5,9,10].forEach(function(p){
+      if(shop[p-1]>=10)return;
+      shop[p-1]++;var gain=income(a,shop,o).total-now;shop[p-1]--;
+      cand({shop:p,label:'$shop perk '+p+' to level '+(shop[p-1]+1),cost:SHOPSTEP*(shop[p-1]+1),gain:gain});
+    });
+    if(!best)break;
+    if(!over&&best.cost>left){over=true;need=best.cost-left}
+    if(over){
+      var g=later[later.length-1];
+      if(!g||g.label!==best.label){if(later.length===5)break;later.push(g=row(best))}
+      put(g,best);
+    }else{
+      left-=best.cost;
+      var b=buy.filter(function(x){return x.label===best.label})[0];if(!b)buy.push(b=row(best));
+      put(b,best);
+    }
+    if(best.c){count(a,best.c.lv,-1);best.c.lv=best.lv;count(a,best.lv,1)}else shop[best.shop-1]++;
+    now=income(a,shop,o).total;
+    if(!over)var bought={chars:chars.map(function(c){return {id:c.id,name:c.name,lv:c.lv.slice()}}),shop:shop.slice(),total:now};
+  }
+  return {buy:buy,later:later,left:left,need:need,from:start,to:bought?bought.total:start.total,after:bought||null};
+  function cand(m){if(m.gain<.01)return;m.r=m.gain/m.cost;if(!best||m.r>best.r*1.0000001)best=m}
+}
+function row(m){return {label:m.label,shop:m.shop||0,names:[],cost:0,gain:0}}
+function put(g,m){if(m.c)g.names.push(m.c.name);g.cost+=m.cost;g.gain+=m.gain}
+
+/* Perks the player picked, in their order. deep: finish one character before the next. */
+function planPicked(chars,perks,budget,deep){
+  chars=chars.map(function(c){return {name:c.name,id:c.id,lv:c.lv.slice()}});
+  var buy=[],left=budget,next=null,rest=0;
+  function each(c,p){
+    while(c.lv[p-1]<maxLv(p)){
+      var cost=lvCost(p,c.lv[p-1]+1);
+      if(next||cost>left){if(!next)next={name:c.name,perk:p,level:c.lv[p-1]+1,cost:cost,need:cost-left};rest+=costTo(p,c.lv[p-1],maxLv(p));return}
+      c.lv[p-1]++;left-=cost;
+      var l=c.name+'|'+p,g=buy[buy.length-1];
+      if(!g||g.key!==l)buy.push(g={key:l,name:c.name,perk:p,cost:0});
+      g.level=c.lv[p-1];g.cost+=cost;
+    }
+  }
+  if(deep)chars.forEach(function(c){perks.forEach(function(p){each(c,p)})});
+  else perks.forEach(function(p){chars.forEach(function(c){each(c,p)})});
+  return {buy:buy,left:left,next:next,rest:rest,after:buy.length?{chars:chars}:null};
+}
+
+/* What changed between two lists -> commands, one per set of perks, each short enough for Discord. */
+function commands(before,after,limit){
+  var by={},order=[];limit=limit||2000;
+  before.forEach(function(c,i){
+    var s='';after[i].lv.forEach(function(l,k){for(var x=c.lv[k];x<l;x++)s+='$'+(k+1)});
+    if(!s)return;if(!by[s]){by[s]=[];order.push(s)}by[s].push(c.name);
+  });
+  var out=[];
+  order.forEach(function(s){
+    var set=[];
+    function flush(){if(set.length)out.push({n:set.length,text:(set.length>1?'$oic ':'$oiy ')+set.join(' $ ')+' '+s});set=[]}
+    by[s].forEach(function(n){if(set.length&&('$oic '+set.concat(n).join(' $ ')+' '+s).length>limit)flush();set.push(n)});
+    flush();
+  });
+  return out;
+}
+root.SpherePlanner={maxLv:maxLv,lvCost:lvCost,spent:spent,parsePerks:parsePerks,showPerks:showPerks,parseLine:parseLine,parseShop:parseShop,
+  tally:tally,income:income,planSpheres:planSpheres,planPicked:planPicked,commands:commands,isFull:isFull};
+})(typeof self!=='undefined'?self:this);
