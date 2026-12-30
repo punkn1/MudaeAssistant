@@ -95,7 +95,14 @@ p.status{margin:0 0 16px}
 .lk-meta{color:var(--muted);font-size:.9rem}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:12px;margin:-12px 0 20px}
 .top .tabs{margin-bottom:0;flex-wrap:wrap}
-.tab{white-space:nowrap}
+.tab{white-space:nowrap;padding-left:12px;padding-right:12px}
+.tgroup{position:relative;display:flex;margin-bottom:-1px}
+.tgroup>.tab{margin-bottom:0}
+.tgroup>.tab.on{color:var(--text);border-bottom-color:var(--accent)}
+.tgroup>.tab::after{content:"";display:inline-block;width:6px;height:6px;margin:0 1px 3px 8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tmenu{position:absolute;top:100%;left:0;z-index:20;min-width:180px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.tmenu .tab{display:block;width:100%;margin:0;border:0;border-radius:6px;text-align:left}
+.tmenu .tab:hover,.tmenu .tab[aria-selected="true"]{background:var(--ghost);color:var(--text)}
 .perks{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .perk{padding:8px 14px;min-width:3rem;background:var(--ghost);color:var(--text);font-weight:500}
 .perk[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
@@ -232,10 +239,15 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <button type="button" class="tab" role="tab" id="t-fmt" aria-selected="true" aria-controls="tab-fmt">List formatter</button>
 <button type="button" class="tab" role="tab" id="t-wish" aria-selected="false" aria-controls="tab-wish">Wishlist check</button>
 <button type="button" class="tab" role="tab" id="t-links" aria-selected="false" aria-controls="tab-links">Image Picker</button>
-<button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Character Upgrades</button>
+<button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Upgrades</button>
 <button type="button" class="tab" role="tab" id="t-sort" aria-selected="false" aria-controls="tab-sort">Sorter</button>
-<button type="button" class="tab" role="tab" id="t-trade" aria-selected="false" aria-controls="tab-trade">Trades</button>
+<div class="tgroup" id="tg-trade" role="presentation">
+<button type="button" class="tab" id="t-trgrp" aria-expanded="false" aria-controls="tg-menu">Trades</button>
+<div class="tmenu" id="tg-menu" role="presentation" hidden>
+<button type="button" class="tab" role="tab" id="t-trade" aria-selected="false" aria-controls="tab-trade">Character Trades</button>
 <button type="button" class="tab" role="tab" id="t-pins" aria-selected="false" aria-controls="tab-pins">Pin Trades</button>
+</div>
+</div>
 <button type="button" class="tab" role="tab" id="t-crop" aria-selected="false" aria-controls="tab-crop">Cropper</button>
 </div>
 </header>
@@ -572,12 +584,38 @@ copyBtn.addEventListener("click",function(){
 (function(){
 var $=function(id){return document.getElementById(id)};
 var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins'],['t-crop','tab-crop']];
-function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on});if(id==='t-trade'&&typeof renderTrades==='function')renderTrades();if(id==='t-crop'&&!$('cr-frame').getAttribute('src'))$('cr-frame').src='cropper.html#embed'}
+function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on});$('t-trgrp').classList.toggle('on',id==='t-trade'||id==='t-pins');if(id==='t-trade'&&typeof renderTrades==='function')renderTrades();if(id==='t-crop'&&!$('cr-frame').getAttribute('src'))$('cr-frame').src='cropper.html#embed'}
 tabs.forEach(function(t){
   $(t[0]).addEventListener('click',function(){show(t[0])});
-  $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);$(o).focus()}});
+  $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);tgOpen($('tg-menu').contains($(o)));$(o).focus()}});
 });
 show('t-fmt');
+
+/* ---- Trades dropdown: hover with a mouse, tap on a phone, arrow keys on a keyboard ---- */
+function tgOpen(on){
+  var m=$('tg-menu');m.hidden=!on;$('t-trgrp').setAttribute('aria-expanded',on?'true':'false');
+  if(on){m.style.left='0px';var over=m.getBoundingClientRect().right-(document.documentElement.clientWidth-8);if(over>0)m.style.left=-over+'px'}
+}
+(function(){
+  var g=$('tg-trade'),b=$('t-trgrp'),timer=null,mouse=false;
+  function active(){return b.classList.contains('on')}
+  g.addEventListener('pointerenter',function(e){if(e.pointerType==='mouse'){clearTimeout(timer);tgOpen(true)}});
+  g.addEventListener('pointerleave',function(e){if(e.pointerType==='mouse'){clearTimeout(timer);timer=setTimeout(function(){tgOpen(false)},200)}});
+  b.addEventListener('pointerdown',function(e){mouse=e.pointerType==='mouse'});
+  b.addEventListener('click',function(e){
+    if(!(mouse&&e.detail))tgOpen($('tg-menu').hidden);
+    if(!active())show('t-trade');
+  });
+  b.addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'){e.preventDefault();tgOpen(true);$('t-trade').focus()}
+    else if(e.key==='ArrowLeft'){show('t-sort');tgOpen(false);$('t-sort').focus()}
+    else if(e.key==='ArrowRight'){show('t-crop');tgOpen(false);$('t-crop').focus()}
+  });
+  g.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tg-menu').hidden){e.stopPropagation();b.focus();tgOpen(false)}});
+  ['t-trade','t-pins'].forEach(function(id){$(id).addEventListener('click',function(){clearTimeout(timer);tgOpen(false)})});
+  document.addEventListener('pointerdown',function(e){if(!g.contains(e.target))tgOpen(false)});
+  g.addEventListener('focusout',function(e){if(e.relatedTarget&&!g.contains(e.relatedTarget))tgOpen(false)});
+})();
 
 /* ---- Cropper: a separate file, cropper.html, loaded the first time the tab is opened ---- */
 $('t-crop').addEventListener('click',function(){try{$('cr-frame').contentWindow.focus()}catch(e){}});
