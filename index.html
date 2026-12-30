@@ -96,6 +96,7 @@ p.status{margin:0 0 16px}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:12px;margin:-12px 0 20px}
 .top .tabs{margin-bottom:0;flex-wrap:wrap}
 .tab{white-space:nowrap;padding-left:12px;padding-right:12px}
+@media (min-width:700px){.top .tabs{gap:2px}.top .tabs>.tab,.tgroup>.tab{padding-left:8px;padding-right:8px}}
 .tgroup{position:relative;display:flex;margin-bottom:-1px}
 .tgroup>.tab{margin-bottom:0}
 .tgroup>.tab.on{color:var(--text);border-bottom-color:var(--accent)}
@@ -103,6 +104,29 @@ p.status{margin:0 0 16px}
 .tmenu{position:absolute;top:100%;left:0;z-index:20;min-width:180px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .tmenu .tab{display:block;width:100%;margin:0;border:0;border-radius:6px;text-align:left}
 .tmenu .tab:hover,.tmenu .tab[aria-selected="true"]{background:var(--ghost);color:var(--text)}
+.svwrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:700px){.svwrap{grid-template-columns:minmax(0,1fr);gap:12px}}
+.svgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:380px}
+.svc{position:relative;aspect-ratio:1;padding:0;background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:10px;font-size:.8rem;font-weight:600;display:flex;align-items:center;justify-content:center}
+.svc.best{border:3px solid var(--accent);color:var(--text)}
+.svc.sel{background:var(--ghost)}
+.svc.sel::after{content:"";position:absolute;inset:3px;border:1px dashed var(--text);border-radius:6px;pointer-events:none}
+.orb{display:inline-flex;align-items:center;justify-content:center;width:68%;aspect-ratio:1;border-radius:50%;font-size:.95rem;font-weight:700;border:1px solid rgba(0,0,0,.35)}
+.svc .orb.done{opacity:.45}
+.svc .tick{position:absolute;right:3px;bottom:2px;font-size:.75rem;color:var(--text)}
+.o-B{background:#3f7ff2;color:#fff}.o-T{background:#35c7bd;color:#10131a}.o-G{background:#4fc04a;color:#10131a}.o-Y{background:#f4d03c;color:#10131a}.o-O{background:#f28c28;color:#10131a}.o-R{background:#d7263d;color:#fff}.o-P{background:#9b4de0;color:#fff}.o-L{background:#f4f4f0;color:#10131a}.o-D{background:#2b2b33;color:#fff}.o-W{background:linear-gradient(135deg,#ff6b6b,#ffd93d,#6bdb77,#4d96ff,#b86bff);color:#10131a}.o-C{background:#a9743a;color:#fff}
+.svtools{margin:12px 0 0}
+.svtip{font-size:1.1rem;font-weight:600;margin:0 0 4px}
+.svpick{margin:0 0 6px;font-weight:600}
+.svside .status{margin:0 0 14px}
+.svlab{font-weight:600}
+.svpal{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin:0 0 14px}
+.svpal button{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--ghost);color:var(--text);font-weight:500;font-size:.9rem;text-align:left}
+.svpal button.wide{grid-column:1/-1}
+.svpal .orb{width:24px;flex:none;font-size:.75rem}
+.svn{padding:7px 12px;background:var(--ghost);color:var(--text);font-weight:500}
+.svn[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
+.svodds{color:var(--muted);font-size:.9rem}
 .perks{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .perk{padding:8px 14px;min-width:3rem;background:var(--ghost);color:var(--text);font-weight:500}
 .perk[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
@@ -249,6 +273,15 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 </div>
 </div>
 <button type="button" class="tab" role="tab" id="t-crop" aria-selected="false" aria-controls="tab-crop">Cropper</button>
+<div class="tgroup" id="tg-solve" role="presentation">
+<button type="button" class="tab" id="t-svgrp" aria-expanded="false" aria-controls="tg-svmenu">Solvers</button>
+<div class="tmenu" id="tg-svmenu" role="presentation" hidden>
+<button type="button" class="tab" role="tab" id="t-oc" aria-selected="false" aria-controls="tab-solve">Chest ($oc)</button>
+<button type="button" class="tab" role="tab" id="t-oq" aria-selected="false" aria-controls="tab-solve">Quest ($oq)</button>
+<button type="button" class="tab" role="tab" id="t-ot" aria-selected="false" aria-controls="tab-solve">Trace ($ot)</button>
+<button type="button" class="tab" role="tab" id="t-oh" aria-selected="false" aria-controls="tab-solve">Harvest ($oh)</button>
+</div>
+</div>
 </div>
 </header>
 
@@ -517,6 +550,27 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <iframe id="cr-frame" title="Picture cropper" allow="clipboard-write" style="display:block;width:100%;height:860px;border:0"></iframe>
 <p class="status" id="cr-msg" role="status"></p>
 </section>
+
+<section id="tab-solve" role="tabpanel" aria-labelledby="t-oc" hidden>
+<p class="sub" id="sv-sub"></p>
+<div class="prerow" id="sv-colors" role="group" aria-label="Number of colors in this game" hidden><span class="svlab">Colors in this game</span><button type="button" class="svn" data-n="6">6</button><button type="button" class="svn" data-n="7">7</button><button type="button" class="svn" data-n="8">8</button><button type="button" class="svn" data-n="9">9</button></div>
+<div class="svwrap">
+<div>
+<div class="svgrid" id="sv-grid" role="group" aria-label="Sphere board, 5 by 5"></div>
+<div class="row svtools"><button type="button" class="ghost" id="sv-undo">Undo</button><button type="button" class="ghost" id="sv-reset">New board</button></div>
+</div>
+<div class="svside">
+<p class="svtip" id="sv-tip" role="status"></p>
+<p class="status" id="sv-stat"></p>
+<div id="sv-more" class="prerow" hidden><button type="button" id="sv-go"></button></div>
+<p class="svpick" id="sv-pick"></p>
+<div class="svpal" id="sv-pal"></div>
+<div class="svodds" id="sv-odds"></div>
+</div>
+</div>
+<h2 class="wh pn-h">How it works</h2>
+<ul class="perknotes" id="sv-notes"></ul>
+</section>
 </main>
 <div class="mback" id="bk-modal" hidden>
 <div class="mdlg bkdlg" role="dialog" aria-modal="true" aria-labelledby="bk-h">
@@ -585,38 +639,237 @@ copyBtn.addEventListener("click",function(){
 });
 (function(){
 var $=function(id){return document.getElementById(id)};
-var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins'],['t-crop','tab-crop']];
-function show(id){var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=!on});$('t-trgrp').classList.toggle('on',id==='t-trade'||id==='t-pins');if(id==='t-trade'&&typeof renderTrades==='function')renderTrades();if(id==='t-crop'&&!$('cr-frame').getAttribute('src'))$('cr-frame').src='cropper.html#embed'}
+var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins'],['t-crop','tab-crop'],['t-oc','tab-solve'],['t-oq','tab-solve'],['t-ot','tab-solve'],['t-oh','tab-solve']];
+var groups=[{g:'tg-trade',b:'t-trgrp',m:'tg-menu',ids:['t-trade','t-pins'],prev:'t-sort',next:'t-crop'},{g:'tg-solve',b:'t-svgrp',m:'tg-svmenu',ids:['t-oc','t-oq','t-ot','t-oh'],prev:'t-crop',next:'t-fmt'}];
+function show(id){
+  var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');
+  var open=tabs.filter(function(t){return t[0]===id})[0][1];
+  tabs.forEach(function(t){var on=t[0]===id;$(t[0]).setAttribute('aria-selected',on?'true':'false');$(t[0]).tabIndex=on?0:-1;$(t[1]).hidden=t[1]!==open});
+  groups.forEach(function(g){$(g.b).classList.toggle('on',g.ids.indexOf(id)>-1)});
+  if(id==='t-trade'&&typeof renderTrades==='function')renderTrades();
+  if(id==='t-crop'&&!$('cr-frame').getAttribute('src'))$('cr-frame').src='cropper.html#embed';
+  if(open==='tab-solve')showSolver(id.slice(2));
+}
 tabs.forEach(function(t){
   $(t[0]).addEventListener('click',function(){show(t[0])});
-  $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);tgOpen($('tg-menu').contains($(o)));$(o).focus()}});
+  $(t[0]).addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){var idx=tabs.map(function(x){return x[0]}).indexOf(t[0]);var o=tabs[(idx+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length][0];show(o);groups.forEach(function(g){tgOpen(g,g.ids.indexOf(o)>-1)});$(o).focus()}});
 });
 show('t-fmt');
 
-/* ---- Trades dropdown: hover with a mouse, tap on a phone, arrow keys on a keyboard ---- */
-function tgOpen(on){
-  var m=$('tg-menu');m.hidden=!on;$('t-trgrp').setAttribute('aria-expanded',on?'true':'false');
+/* ---- Trades and Solvers dropdowns: hover with a mouse, tap on a phone, arrow keys on a keyboard ---- */
+function tgOpen(o,on){
+  var m=$(o.m);m.hidden=!on;$(o.b).setAttribute('aria-expanded',on?'true':'false');
   if(on){m.style.left='0px';var over=m.getBoundingClientRect().right-(document.documentElement.clientWidth-8);if(over>0)m.style.left=-over+'px'}
 }
-(function(){
-  var g=$('tg-trade'),b=$('t-trgrp'),timer=null,mouse=false;
+groups.forEach(function(o){
+  var g=$(o.g),b=$(o.b),timer=null,mouse=false;
   function active(){return b.classList.contains('on')}
-  g.addEventListener('pointerenter',function(e){if(e.pointerType==='mouse'){clearTimeout(timer);tgOpen(true)}});
-  g.addEventListener('pointerleave',function(e){if(e.pointerType==='mouse'){clearTimeout(timer);timer=setTimeout(function(){tgOpen(false)},200)}});
+  g.addEventListener('pointerenter',function(e){if(e.pointerType==='mouse'){clearTimeout(timer);tgOpen(o,true)}});
+  g.addEventListener('pointerleave',function(e){if(e.pointerType==='mouse'){clearTimeout(timer);timer=setTimeout(function(){tgOpen(o,false)},200)}});
   b.addEventListener('pointerdown',function(e){mouse=e.pointerType==='mouse'});
   b.addEventListener('click',function(e){
-    if(!(mouse&&e.detail))tgOpen($('tg-menu').hidden);
-    if(!active())show('t-trade');
+    if(!(mouse&&e.detail))tgOpen(o,$(o.m).hidden);
+    if(!active())show(o.ids[0]);
   });
   b.addEventListener('keydown',function(e){
-    if(e.key==='ArrowDown'){e.preventDefault();tgOpen(true);$('t-trade').focus()}
-    else if(e.key==='ArrowLeft'){show('t-sort');tgOpen(false);$('t-sort').focus()}
-    else if(e.key==='ArrowRight'){show('t-crop');tgOpen(false);$('t-crop').focus()}
+    if(e.key==='ArrowDown'){e.preventDefault();tgOpen(o,true);$(o.ids[0]).focus()}
+    else if(e.key==='ArrowLeft'){show(o.prev);tgOpen(o,false);$(o.prev).focus()}
+    else if(e.key==='ArrowRight'){show(o.next);tgOpen(o,false);$(o.next).focus()}
   });
-  g.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('tg-menu').hidden){e.stopPropagation();b.focus();tgOpen(false)}});
-  ['t-trade','t-pins'].forEach(function(id){$(id).addEventListener('click',function(){clearTimeout(timer);tgOpen(false)})});
-  document.addEventListener('pointerdown',function(e){if(!g.contains(e.target))tgOpen(false)});
-  g.addEventListener('focusout',function(e){if(e.relatedTarget&&!g.contains(e.relatedTarget))tgOpen(false)});
+  g.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$(o.m).hidden){e.stopPropagation();b.focus();tgOpen(o,false)}});
+  o.ids.forEach(function(id){$(id).addEventListener('click',function(){clearTimeout(timer);tgOpen(o,false)})});
+  document.addEventListener('pointerdown',function(e){if(!g.contains(e.target))tgOpen(o,false)});
+  g.addEventListener('focusout',function(e){if(e.relatedTarget&&!g.contains(e.relatedTarget))tgOpen(o,false)});
+});
+
+/* ---- Solvers: the board and buttons for the four Ourosphere minigames. The math is in solvers.js ---- */
+var showSolver=(function(){
+  var NAME={B:'Blue',T:'Teal',G:'Green',Y:'Yellow',O:'Orange',R:'Red',P:'Purple',L:'Light',D:'Dark',W:'Rainbow',C:'$oc chest'};
+  var MARK={P:'P',C:'$'},game='oc',sel=null,res=null,worker=null,direct=null,busy=false,seq=0,S={},colors=6;
+  var G={
+    oc:{pal:'ROYGTB',sub:'Find the red sphere in 5 clicks. Click the highlighted cell in Discord, then pick the color it showed.',
+      notes:['Red is worth the most and is never in the center. Orange touches its sides, yellow is on its diagonals, green is in its row or column, teal is on what is left of those lines, and blue is everywhere else.',
+        'The number on each cell is its chance of being red. The highlighted cell is the one that earns the most spheres over all your remaining clicks, so it is not always the likeliest red.']},
+    oq:{pal:'PBTGYORW',sub:'Find 3 of the 4 purple spheres, then click the last one when it turns red. Click the highlighted cell in Discord, then pick the color it showed.',
+      notes:['Purple is free to click. Any other color uses one of your 7 clicks and tells you how many purples touch that cell, diagonals included: blue 0, teal 1, green 2, yellow 3, orange 4.',
+        'After the third purple, Mudae shows where the fourth one is. Click it, then mark that cell as Red, or Rainbow if you got lucky.',
+        'The number on each cell is its chance of being purple.']},
+    ot:{pal:'BTGYOLDRW',sub:'Find the lines of color without hitting too many blues. Click the highlighted cell in Discord, then pick the color it showed.',
+      notes:['Teal is a line of 4, green and yellow are lines of 3, and orange and each rare color (light, dark, red, rainbow) are lines of 2. Set the number of colors to match the one Mudae shows, counting blue.',
+        'Colored cells are free. The 4th blue ends the game, but only once you have hit 5 colored cells. Before that extra blues are free, so the solver often looks for blues first on purpose.',
+        'The number on each cell is its chance of being blue.']},
+    oh:{pal:'BTGYOLDRWPC',sub:'Get the most from 5 clicks. First add the colors that are already showing, then press Start and follow the highlighted cells.',
+      notes:['Press Start once the colors that were showing are in. After that, picking a color for a covered cell means you clicked it. For a color that was already showing, choose it and press I clicked it.',
+        'Purple is free. Blue shows 3 more cells and teal shows 1. Dark turns into another color, and is free if that is purple.',
+        'About half of the boards hide a $oc chest. A covered cell that gives you a $oc is marked $oc chest.',
+        'Covered cells all have the same odds, so when the advice is to click a covered cell, any of them will do.']}
+  };
+  Object.keys(G).forEach(function(k){S[k]={cells:blank(),log:[]}});
+  function blank(){var a=[];for(var i=0;i<25;i++)a.push(null);return a}
+  function esc(t){var d=document.createElement('span');d.textContent=t;return d.innerHTML}
+  function orb(c,done){return '<span class="orb o-'+c+(done?' done':'')+'" aria-hidden="true">'+(MARK[c]||'')+'</span>'}
+  function where(i){return 'row '+((i/5|0)+1)+', column '+(i%5+1)}
+  function pct(p){return p<=0?'0%':p>=1?'100%':p<.01?'<1%':p>.99?'>99%':Math.round(p*100)+'%'}
+
+  var grid=$('sv-grid');
+  for(var i=0;i<25;i++)(function(i){
+    var b=document.createElement('button');b.type='button';b.className='svc';
+    b.addEventListener('click',function(){sel=i;draw()});
+    b.addEventListener('keydown',function(e){
+      var d={ArrowLeft:i%5?-1:0,ArrowRight:i%5<4?1:0,ArrowUp:i>4?-5:0,ArrowDown:i<20?5:0}[e.key];
+      if(d===undefined)return;e.preventDefault();grid.children[i+d].focus();
+    });
+    grid.appendChild(b);
+  })(i);
+
+  /* ---- talking to solvers.js ---- */
+  function query(){
+    var s=S[game],q={game:game,id:++seq,ms:900};
+    if(game==='oh')q.cells=s.cells;
+    else{q.cells=s.cells.map(function(a){return a&&a.c});q.order=s.log.filter(function(l){return l.add}).map(function(l){return l.c});q.colors=colors}
+    return q;
+  }
+  function got(r){if(r.id!==seq)return;busy=false;res=r;sel=null;pickBest();draw()}
+  function loadDirect(q){
+    if(direct){got2(q);return}
+    var t=document.createElement('script');t.src='solvers.js';
+    t.onload=function(){direct=window.SphereSolvers;got2(q)};
+    t.onerror=function(){busy=false;res={error:3};draw()};
+    document.head.appendChild(t);
+  }
+  function got2(q){setTimeout(function(){if(q.id!==seq)return;var r;try{r=direct.solve(q)}catch(e){r={error:2}}r.id=q.id;got(r)},20)}
+  function solve(){
+    var q=query();busy=true;res=null;draw();
+    if(worker===false){loadDirect(q);return}
+    if(!worker){
+      try{worker=new Worker('solvers.js')}catch(e){worker=false;loadDirect(q);return}
+      worker.onmessage=function(e){got(e.data)};
+      worker.onerror=function(e){e.preventDefault();worker=false;loadDirect(query())};
+    }
+    worker.postMessage(q);
+  }
+  function pickBest(){
+    var s=S[game];
+    if(!res||res.error||res.over||res.best===null||res.best===undefined)return;
+    if(game!=='oh'){sel=res.best;return}
+    if(owed())return;
+    for(var i=0;i<25;i++){var a=s.cells[i];if(res.best==='U'?!a:a&&!a.done&&a.c===res.best){sel=i;return}}
+  }
+  function isBest(i){
+    if(!res||res.error||res.over)return false;
+    if(game!=='oh')return res.best===i;
+    if(owed())return false;
+    var a=S.oh.cells[i];return res.best==='U'?!a:!!a&&!a.done&&a.c===res.best;
+  }
+
+  /* ---- changes to the board ---- */
+  function change(i,v,add){var s=S[game];s.log.push({i:i,old:s.cells[i],c:v&&v.c,add:add});s.cells[i]=v;solve()}
+  /* Harvest: how many cells the last blue or teal still has to show, or -1 while the starting colors are being added */
+  function owed(){
+    var o=-1;
+    S.oh.log.forEach(function(l){
+      if(l.go)o=0;
+      else if(l.click)o=Math.min(l.n,l.c==='B'?3:l.c==='T'?1:0);
+      else if(o>0)o--;
+    });
+    return o;
+  }
+  function pick(c){
+    if(sel===null)return;
+    if(game!=='oh'){change(sel,{c:c},true);return}
+    var n=covered();
+    if(owed()&&c!=='C')change(sel,{c:c},true);
+    else clickAs({c:c,done:1,how:'u',n:n},n-1);
+  }
+  function covered(){return S.oh.cells.filter(function(a){return !a}).length}
+  function clickAs(v,n){
+    var s=S.oh;s.log.push({i:sel,old:s.cells[sel],c:v.c,click:1,n:n});s.cells[sel]=v;solve();
+  }
+  function clicked(free){
+    var v={c:S.oh.cells[sel].c,done:1};if(free)v.free=1;
+    clickAs(v,covered());
+  }
+  $('sv-go').addEventListener('click',function(){S.oh.log.push({go:1});solve()});
+  $('sv-undo').addEventListener('click',function(){var s=S[game],l=s.log.pop();if(!l)return;if(!l.go)s.cells[l.i]=l.old;solve()});
+  $('sv-reset').addEventListener('click',function(){S[game]={cells:blank(),log:[]};solve()});
+  document.querySelectorAll('.svn').forEach(function(b){b.addEventListener('click',function(){colors=+b.dataset.n;solve()})});
+
+  /* ---- drawing ---- */
+  function tip(){
+    var s=S[game],n=s.log.length;
+    if(busy)return ['Working out the best cell\u2026',''];
+    if(!res)return ['',''];
+    if(res.error===3)return ['The solver could not load.','Make sure solvers.js is uploaded next to index.html, then reload this page.'];
+    if(res.error===2)return ['Something went wrong with this board.','Press Undo and try again.'];
+    if(res.error)return ['These colors can\u2019t all be right.','No board fits them. Press Undo and check the last color'+(game==='ot'?', or change the number of colors.':'.')];
+    if(res.over)return [res.all?'You cleared the whole board.':'This game is finished.','Press New board to start another.'];
+    if(res.find)return ['Mudae now shows where the last purple is.','Click it in Discord, then choose that cell here and mark it as Red or Rainbow.'];
+    var left=res.left+(res.left===1?' click':' clicks')+' left',more=res.ev?', about '+Math.round(res.ev)+' more spheres expected':'';
+    if(game==='oh'){
+      var o=owed();
+      if(o<0)return ['Add the colors that are already showing.','Choose a cell, then pick its color. Press Start when they are all in.'];
+      if(o)return ['Add the '+(o===1?'cell':o+' cells')+' that just showed up.','Choose a cell, then pick its color.'];
+      var t={U:'Click any covered cell',P:'Click the purple, it\u2019s free',D:'Click the dark sphere',B:'Click a blue, it shows 3 more cells',T:'Click a teal, it shows 1 more cell'}[res.best]||'Click the '+NAME[res.best].toLowerCase()+' sphere';
+      return [t+'.',left+more+'.'];
+    }
+    if(game==='ot'){
+      var sub=res.hits+' colored, '+res.blues+(res.blues===1?' blue':' blues')+' used'+(res.hits<5?'. Extra blues can\u2019t end the game yet.':res.blues>=3?'. The next blue ends the game.':'.');
+      return ['Click '+where(res.best)+'.',(res.solved?'Where the blues are is now certain. ':'')+sub+(res.ev?' About '+Math.round(res.ev)+' more spheres expected.':'')];
+    }
+    return ['Click '+where(res.best)+'.',left+more+'.'];
+  }
+  function cellInfo(i){return res&&res.cells&&res.cells.filter(function(c){return c.x===i})[0]}
+  function sure(i){return game==='ot'&&res?(res.ship>>i&1?0:res.blue>>i&1?1:null):null}
+  function odd(i){
+    var c=cellInfo(i);if(!c)return '';
+    if(game!=='ot')return pct(c.p[game==='oc'?'R':'P']||0);
+    var z=sure(i),p=z!==null?z:c.p.B||0;
+    return z===null?p<.01?'<1%':p>.99?'>99%':pct(p):pct(p);
+  }
+  function draw(){
+    var s=S[game],t=tip(),what={oc:'red',oq:'purple',ot:'blue'}[game],i;
+    $('sv-tip').textContent=t[0];$('sv-stat').textContent=t[1];
+    for(i=0;i<25;i++){
+      var b=grid.children[i],a=s.cells[i],best=isBest(i),o=a?'':odd(i);
+      b.className='svc'+(best?' best':'')+(sel===i?' sel':'');
+      b.innerHTML=a?orb(a.c,a.done)+(a.done?'<span class="tick" aria-hidden="true">\u2713</span>':''):o;
+      b.setAttribute('aria-pressed',sel===i?'true':'false');
+      b.setAttribute('aria-label',where(i)+', '+(a?NAME[a.c]+(a.done?', clicked':''):'covered'+(o?', '+o+' '+what:''))+(best?', suggested':''));
+    }
+    $('sv-undo').disabled=!s.log.length;$('sv-reset').disabled=!s.log.length;
+    var can=sel!==null&&!(res&&(res.over||res.error)),a2=can?s.cells[sel]:null,pal=$('sv-pal');
+    pal.textContent='';
+    var o2=game==='oh'?owed():0;
+    $('sv-more').hidden=!o2||!!(res&&(res.over||res.error));$('sv-go').textContent=o2<0?'Start':'Nothing else showed up';
+    function add(html,fn,wide){var b=document.createElement('button');b.type='button';if(wide)b.className='wide';b.innerHTML=html;b.addEventListener('click',fn);pal.appendChild(b)}
+    var p='';
+    if(can&&!a2){
+      p='What color is '+where(sel)+'?';
+      G[game].pal.split('').forEach(function(c){
+        if(game==='oq'&&(c==='R'||c==='W')&&s.cells.filter(function(x){return x&&x.c==='P'}).length<3)return;
+        if(game==='oq'&&c==='P'&&s.cells.filter(function(x){return x&&x.c==='P'}).length>=3)return;
+        add(orb(c)+esc(NAME[c]),function(){pick(c)});
+      });
+    }else if(can&&game==='oh'&&!a2.done&&!o2){
+      p=NAME[a2.c]+' at '+where(sel);
+      add('I clicked it',function(){clicked(false)},true);
+      if(a2.c==='D')add('I clicked it and it turned purple',function(){clicked(true)},true);
+    }else if(can)p=NAME[a2.c]+' at '+where(sel)+'. Press Undo to change your last color.';
+    $('sv-pick').textContent=p;
+    var c=can&&!a2?cellInfo(sel):null,txt='';
+    if(c)txt=Object.keys(c.p).sort(function(x,y){return c.p[y]-c.p[x]}).map(function(k){return NAME[k]+' '+pct(game==='ot'?Math.min(.991,c.p[k]):c.p[k])}).join(', ');
+    if(game==='ot'&&c&&Object.keys(c.p).length===1)txt=sure(sel)===1?'Blue 100%':res.solved||res.exact?NAME[Object.keys(c.p)[0]]+' 100%':txt;
+    if(game==='oh'&&res&&!busy&&can&&!a2&&!o2)txt='Chance of a $oc chest here: '+pct(res.chest);
+    $('sv-odds').textContent=txt?(game==='oh'?txt:'Odds for this cell: '+txt):'';
+    document.querySelectorAll('.svn').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.n===colors?'true':'false')});
+  }
+  return function(g){
+    game=g;sel=null;
+    $('tab-solve').setAttribute('aria-labelledby','t-'+g);
+    $('sv-sub').textContent=G[g].sub;$('sv-colors').hidden=g!=='ot';
+    $('sv-notes').innerHTML=G[g].notes.map(function(n){return '<li>'+esc(n)+'</li>'}).join('');
+    solve();
+  };
 })();
 
 /* ---- Cropper: a separate file, cropper.html, loaded the first time the tab is opened ---- */
