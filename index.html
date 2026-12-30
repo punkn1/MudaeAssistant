@@ -137,6 +137,7 @@ p.status{margin:0 0 16px}
 .plnums label{display:flex;align-items:center;gap:8px;margin:0;font-size:.95rem}
 .plnums input{width:7rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
 .plnums input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.plcopy{margin:0 0 8px}
 .plgoal{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 12px}
 #pl-in{min-height:140px}#pl-shop{min-height:70px}
 #pl-in,#pl-shop{margin-bottom:6px}
@@ -454,8 +455,9 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <section id="tab-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
 <p class="sub">See which upgrades to buy next with the spheres you have.</p>
 <label for="pl-in">Your wishlist with spheres</label>
+<div class="row plcopy"><button id="pl-copy" type="button" class="ghost">Copy $wlz+z!z-s</button><span class="status" id="pl-copied" role="status"></span></div>
 <textarea id="pl-in" placeholder="Name &#9989; &#183; 7,000 sp - 5 (x5), 6, 8, 9, 10"></textarea>
-<p class="pn-note">Send $wlz+z!z- in Discord and paste every page here. A plain list of names works too, for characters with no upgrades yet. Characters higher on the list are upgraded first.</p>
+<p class="pn-note">Send $wlz+z!z-s in Discord and paste the whole list here. A plain list of names works too, for characters with no upgrades yet. Characters higher on the list are upgraded first.</p>
 <p class="status" id="pl-read" role="status"></p>
 <label for="pl-shop">Your $shop page (optional)</label>
 <textarea id="pl-shop" placeholder="Paste the whole $shop message to include its upgrades"></textarea>
@@ -1816,6 +1818,7 @@ var planOpen=(function(){
     if(i==='pl-in'||i==='pl-shop'){clearTimeout(timer);timer=setTimeout(describe,200)}
   })});
   $('pl-bonus').addEventListener('input',function(){changed();var b=$('sv-bonus');b.value=this.value;b.dispatchEvent(new Event('input'))});
+  $('pl-copy').addEventListener('click',function(){copyText('$wlz+z!z-s',function(){$('pl-copied').textContent='Copied. Send it in Discord.'})});
   $('pl-go').addEventListener('click',make);
   $('pl-clr').addEventListener('click',function(){ids.forEach(function(i){$(i).value=''});plan=null;keep();draw();changed();describe();$('pl-in').focus()});
   try{var sv=JSON.parse(localStorage.getItem(PKEY)||'null');if(sv&&Array.isArray(sv.buy)&&Array.isArray(sv.later)){plan=sv;draw()}}catch(e){plan=null;draw()}
