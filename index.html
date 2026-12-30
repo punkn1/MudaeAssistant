@@ -133,6 +133,33 @@ p.status{margin:0 0 16px}
 .svtot input{width:6rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
 .svtot input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .svtot .pn-note{margin:0 0 8px}
+.plnums{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 10px}
+.plnums label{display:flex;align-items:center;gap:8px;margin:0;font-size:.95rem}
+.plnums input{width:7rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.plnums input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.plcopy{margin:0 0 8px}
+.plgoal{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 12px}
+#pl-in{min-height:140px}#pl-shop{min-height:70px}
+#pl-in,#pl-shop{margin-bottom:6px}
+#pl-shop{display:block}
+#pl-perks{margin-bottom:10px}
+.plt{width:100%;border-collapse:collapse;margin:0 0 18px;font-size:.95rem}
+.plt th,.plt td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.plt th{color:var(--muted);font-size:.85rem}
+.plt .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.plt th:last-child,.plt td:last-child{padding-right:0}
+.plt small{display:block;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.plb{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+.plb label{display:inline-flex;align-items:center;gap:6px;margin:0;padding:3px 0;font-weight:400;font-size:.9rem;cursor:pointer;overflow-wrap:anywhere}
+.plb label.got{color:var(--muted);text-decoration:line-through}
+.plb input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--accent)}
+.plb .plall{font-weight:600}
+.plb button{padding:3px 10px;font-size:.85rem}
+.plt tr.done td{color:var(--muted)}
+.plsum{font-size:1.1rem;font-weight:600;margin:0 0 12px}
+.plcmd{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
+.plcmd code{flex:1;min-width:0;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:.85rem;overflow-wrap:anywhere;max-height:120px;overflow:auto}
+.plcmd button{flex:none;padding:7px 12px}
 .perks{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .perk{padding:8px 14px;min-width:3rem;background:var(--ghost);color:var(--text);font-weight:500}
 .perk[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
@@ -269,7 +296,13 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <button type="button" class="tab" role="tab" id="t-fmt" aria-selected="true" aria-controls="tab-fmt">List formatter</button>
 <button type="button" class="tab" role="tab" id="t-wish" aria-selected="false" aria-controls="tab-wish">Wishlist check</button>
 <button type="button" class="tab" role="tab" id="t-links" aria-selected="false" aria-controls="tab-links">Image Picker</button>
-<button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Upgrades</button>
+<div class="tgroup" id="tg-upgr" role="presentation">
+<button type="button" class="tab" id="t-upgrp" aria-expanded="false" aria-controls="tg-upmenu">Upgrades</button>
+<div class="tmenu" id="tg-upmenu" role="presentation" hidden>
+<button type="button" class="tab" role="tab" id="t-upg" aria-selected="false" aria-controls="tab-upg">Upgrade Command</button>
+<button type="button" class="tab" role="tab" id="t-plan" aria-selected="false" aria-controls="tab-plan">Sphere Planner</button>
+</div>
+</div>
 <button type="button" class="tab" role="tab" id="t-sort" aria-selected="false" aria-controls="tab-sort">Sorter</button>
 <div class="tgroup" id="tg-trade" role="presentation">
 <button type="button" class="tab" id="t-trgrp" aria-expanded="false" aria-controls="tg-menu">Trades</button>
@@ -417,6 +450,48 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <li>First roll of the day adds a sphere button. Each click has a 1 in 7 chance of 1 $oq, up to 10 spheres a day.</li>
 <li>The first $oh of the day gives +8 spheres and a 0.5% chance of 1 $oq.</li>
 </ol>
+</section>
+
+<section id="tab-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+<p class="sub">See which upgrades to buy next with the spheres you have.</p>
+<label for="pl-in">Your wishlist with spheres</label>
+<div class="row plcopy"><button id="pl-copy" type="button" class="ghost">Copy $wlz+z!z-s</button><span class="status" id="pl-copied" role="status"></span></div>
+<textarea id="pl-in" placeholder="Name &#9989; &#183; 7,000 sp - 5 (x5), 6, 8, 9, 10"></textarea>
+<p class="pn-note">Send $wlz+z!z-s in Discord and paste the whole list here. A plain list of names works too, for characters with no upgrades yet. Characters higher on the list are upgraded first.</p>
+<p class="status" id="pl-read" role="status"></p>
+<label for="pl-shop">Your $shop page (optional)</label>
+<textarea id="pl-shop" placeholder="Paste the whole $shop message to include its upgrades"></textarea>
+<p class="status" id="pl-shread" role="status"></p>
+<div class="plnums">
+<label>Spheres to spend <input type="number" id="pl-sp" min="0" step="100" inputmode="numeric" placeholder="e.g. 12000"></label>
+</div>
+<div class="plgoal" role="group" aria-label="What to buy">
+<button type="button" class="chip" id="pl-gs" aria-pressed="true">Earn the most spheres</button>
+<button type="button" class="chip" id="pl-gp" aria-pressed="false">Perks I choose</button>
+</div>
+<div id="pl-sset">
+<div class="plnums">
+<label>Characters rolled per day <input type="number" id="pl-rolled" min="0" step="1" inputmode="numeric" placeholder="all"></label>
+<label>Perk 8 kakera clicks per day <input type="number" id="pl-clicks" min="0" step="1" inputmode="numeric" placeholder="40"></label>
+<label>Additional spheres <input type="number" id="pl-bonus" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+</div>
+<p class="pn-note">Characters rolled: how many different characters from this list you roll in a normal day. $ohu9 shows it as Rolled today. Kakera clicks: how many you have the power for. Additional spheres is in $bonus, and is shared with the Solvers.</p>
+</div>
+<div id="pl-pset" hidden>
+<p class="pn-note">Tap the perks in the order you want them.</p>
+<div class="perks" id="pl-perks" role="group" aria-label="Perks in order"></div>
+<label class="chk"><input type="checkbox" id="pl-deep" checked> Finish one character before starting the next</label>
+</div>
+<div class="row"><button id="pl-go" type="button">Make plan</button><button id="pl-clr" type="button" class="ghost">Clear</button><span class="status" id="pl-status" role="status"></span></div>
+<div id="pl-out"></div>
+<h2 class="wh pn-h">How the plan is made</h2>
+<ul class="perknotes">
+<li>Perks 1 to 5 cost 200, 400, 600, 800, 1,000 and 2,000 spheres per level. Perks 6 to 10 cost 1,000 each, so a full upgrade is 30,000. Each $shop level costs 4,000 more than the one before.</li>
+<li>Earn the most spheres puts the upgrade that earns back its cost fastest first. When the best one costs more than you have left, the plan stops and tells you what to save for.</li>
+<li>Tick an upgrade when you buy it. Your list, $shop levels and spheres above change to match, and unticking puts them back. The plan and its ticks stay here until you make a new one.</li>
+<li>It counts perks 5, 8, 9 and 10, and $shop perks 2, 5, 9 and 10. The others give keys, kakera or spawns, not spheres. For those, use Perks I choose.</li>
+<li>Days to earn back are estimates. They use average $oq and $ot results and treat every character as equally likely to be rolled. Perk 5 spheres from normal kakera buttons are not counted.</li>
+</ul>
 </section>
 
 <section id="tab-sort" role="tabpanel" aria-labelledby="t-sort" hidden>
@@ -608,6 +683,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="mrow"><button type="button" class="ghost" id="bk-close">Close</button></div>
 </div>
 </div>
+<script src="planner.js?v=2"></script>
 <script>
 var inp=document.getElementById("in"),out=document.getElementById("out"),fmt=document.getElementById("fmt"),clr=document.getElementById("clr"),copyBtn=document.getElementById("copy"),status=document.getElementById("status");
 
@@ -651,8 +727,8 @@ copyBtn.addEventListener("click",function(){
 });
 (function(){
 var $=function(id){return document.getElementById(id)};
-var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins'],['t-crop','tab-crop'],['t-oc','tab-solve'],['t-oq','tab-solve'],['t-ot','tab-solve'],['t-oh','tab-solve']];
-var groups=[{g:'tg-trade',b:'t-trgrp',m:'tg-menu',ids:['t-trade','t-pins'],prev:'t-sort',next:'t-crop'},{g:'tg-solve',b:'t-svgrp',m:'tg-svmenu',ids:['t-oc','t-oq','t-ot','t-oh'],prev:'t-crop',next:'t-fmt'}];
+var tabs=[['t-fmt','tab-fmt'],['t-wish','tab-wish'],['t-links','tab-links'],['t-upg','tab-upg'],['t-plan','tab-plan'],['t-sort','tab-sort'],['t-trade','tab-trade'],['t-pins','tab-pins'],['t-crop','tab-crop'],['t-oc','tab-solve'],['t-oq','tab-solve'],['t-ot','tab-solve'],['t-oh','tab-solve']];
+var groups=[{g:'tg-upgr',b:'t-upgrp',m:'tg-upmenu',ids:['t-upg','t-plan'],prev:'t-links',next:'t-sort'},{g:'tg-trade',b:'t-trgrp',m:'tg-menu',ids:['t-trade','t-pins'],prev:'t-sort',next:'t-crop'},{g:'tg-solve',b:'t-svgrp',m:'tg-svmenu',ids:['t-oc','t-oq','t-ot','t-oh'],prev:'t-crop',next:'t-fmt'}];
 function show(id){
   var mn=document.querySelector('main');if(mn)mn.classList.toggle('wide',id==='t-sort'||id==='t-trade');
   var open=tabs.filter(function(t){return t[0]===id})[0][1];
@@ -661,6 +737,7 @@ function show(id){
   if(id==='t-trade'&&typeof renderTrades==='function')renderTrades();
   if(id==='t-crop'&&!$('cr-frame').getAttribute('src'))$('cr-frame').src='cropper.html#embed';
   if(open==='tab-solve')showSolver(id.slice(2));
+  if(id==='t-plan'&&typeof planOpen==='function')planOpen();
 }
 tabs.forEach(function(t){
   $(t[0]).addEventListener('click',function(){show(t[0])});
@@ -668,7 +745,7 @@ tabs.forEach(function(t){
 });
 show('t-fmt');
 
-/* ---- Trades and Solvers dropdowns: hover with a mouse, tap on a phone, arrow keys on a keyboard ---- */
+/* ---- Upgrades, Trades and Solvers dropdowns: hover with a mouse, tap on a phone, arrow keys on a keyboard ---- */
 function tgOpen(o,on){
   var m=$(o.m);m.hidden=!on;$(o.b).setAttribute('aria-expanded',on?'true':'false');
   if(on){m.style.left='0px';var over=m.getBoundingClientRect().right-(document.documentElement.clientWidth-8);if(over>0)m.style.left=-over+'px'}
@@ -1059,7 +1136,7 @@ document.addEventListener('paste',function(e){
   load();render(true);
 })();
 
-['in','wl-in','ll-in','lk-in','up-in','so-in','tr-in','pn-mm','pn-md','pn-tm','pn-td'].forEach(function(id){
+['in','wl-in','ll-in','lk-in','up-in','pl-in','so-in','tr-in','pn-mm','pn-md','pn-tm','pn-td'].forEach(function(id){
   var ta=document.getElementById(id);if(!ta)return;
   function nl(){
     var v=ta.value;
@@ -1562,6 +1639,192 @@ $('up-go').addEventListener('click',function(){
 });
 $('up-clr').addEventListener('click',function(){upIn.value='';upSel={};upMax=false;upSync();upReset();upIn.focus()});
 upIn.addEventListener('input',upReset);
+
+/* ---------- Sphere planner: the page. The math is in planner.js ---------- */
+var planOpen=(function(){
+  var P=window.SpherePlanner,KEY='mudae-planner',PKEY='mudae-planner-plan',order=[],goal='s',plan=null,paint=[];
+  var ids=['pl-in','pl-shop','pl-sp','pl-rolled','pl-clicks'];
+  function n(id,d){var v=parseInt($(id).value,10);return isNaN(v)||v<0?d:v}
+  function f(x){return Math.round(x).toLocaleString('en-US')}
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+  function save(){
+    var o={goal:goal,order:order,deep:$('pl-deep').checked};ids.forEach(function(i){o[i]=$(i).value});
+    try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}
+  }
+  /* ---- reading what was pasted ---- */
+  function read(){
+    var all=[],seen={},rows=$('pl-in').value.split(/\r?\n/);
+    rows.forEach(function(raw,i){
+      if(!raw.trim()||/^\s*page\s+\d+\s*\/\s*\d+/i.test(raw)||/wishlist\s*[-\u2013\u2014]\s*[\d,]+\s*\/\s*[\d,]+/i.test(raw))return;
+      var r=P.parseLine(raw),name=nameOnly(r.head),k=norm(name);
+      if(!name||seen[k])return;seen[k]=1;
+      all.push({id:i,name:name,lv:r.lv,bad:r.bad,owned:r.owned});
+    });
+    var marks=all.some(function(c){return c.owned}),own=marks?all.filter(function(c){return c.owned}):all;
+    return {own:own,skipped:all.length-own.length,bad:own.filter(function(c){return c.bad})};
+  }
+  function readShop(){var t=$('pl-shop').value;return t.trim()?P.parseShop(t):null}
+  function describe(){
+    var r=read(),t='';
+    if(r.own.length||r.skipped){
+      t=plural(r.own.length,'character','characters')+' read, '+f(r.own.reduce(function(a,c){return a+P.spent(c.lv)},0))+' spheres already spent on them.';
+      if(r.skipped)t+=' '+r.skipped+' without \u2705 skipped, because you do not own them.';
+      if(r.bad.length)t+=' Check '+r.bad.slice(0,3).map(function(c){return c.name}).join(', ')+(r.bad.length>3?' and '+(r.bad.length-3)+' more':'')+': the perks do not match the sphere total.';
+    }
+    $('pl-read').textContent=t;
+    var s=readShop();
+    $('pl-shread').textContent=!s?'':s.lv?'All 10 $shop levels read.':'Found '+s.n+' of 10 levels. Paste the whole $shop message, or $shop is left out of the plan.';
+  }
+  /* ---- results. PLAN is saved with its ticks, because a plan can take days to buy ---- */
+  function f0(g){var d=g.cost/g.gain;return d<1.5?'1 day':f(d)+' days'}
+  function names(it){return it.name||'Bought'}
+  function keep(){try{if(plan)localStorage.setItem(PKEY,JSON.stringify(plan));else localStorage.removeItem(PKEY)}catch(e){}}
+  function items(k){return [].concat.apply([],plan[k].map(function(g){return g.items}))}
+  function table(rows){
+    var t=el('table','plt'),h=t.createTHead().insertRow(),b=t.createTBody(),days=plan.goal==='s';
+    ['Upgrade','Spheres'].concat(days?['Earns back in']:[]).forEach(function(x,i){var c=el('th',i?'n':'',x);c.scope='col';h.appendChild(c)});
+    rows.forEach(function(g){
+      var tr=b.insertRow(),c=tr.insertCell(),box=el('div','plb'),many=g.items.length>1,boxes=[],all;
+      c.appendChild(el('div','',g.label+(many?' on '+g.items.length+' characters':'')));c.appendChild(box);
+      function check(text,cls,on){
+        var l=el('label',cls),i=document.createElement('input');i.type='checkbox';
+        i.addEventListener('change',function(){on(i.checked)});l.appendChild(i);l.appendChild(document.createTextNode(text));
+        return {l:l,i:i};
+      }
+      if(many){all=check('All','plall',function(on){tick(g.items,on)});all.i.setAttribute('aria-label',g.label+', all characters bought');box.appendChild(all.l)}
+      g.items.forEach(function(it,n){
+        var x=check(names(it),'',function(on){tick([it],on)});x.i.setAttribute('aria-label',g.label+(it.name?' on '+it.name:'')+' bought');
+        x.l.hidden=many&&n>=12;boxes.push(x);box.appendChild(x.l);
+      });
+      if(g.items.length>12){var more=el('button','ghost','Show '+(g.items.length-12)+' more');more.type='button';
+        more.addEventListener('click',function(){boxes.forEach(function(x){x.l.hidden=false});boxes[12].i.focus();more.remove()});box.appendChild(more)}
+      var cost=tr.insertCell();cost.className='n';
+      if(days){var d=tr.insertCell();d.className='n';d.textContent=f0(g)}
+      paint.push(function(){
+        var got=0,left=0;g.items.forEach(function(it,n){var on=!!it.got;boxes[n].i.checked=on;boxes[n].l.classList.toggle('got',on);if(on)got++;else left+=it.cost});
+        if(all){all.i.checked=got===g.items.length;all.i.indeterminate=got>0&&got<g.items.length}
+        tr.classList.toggle('done',got===g.items.length);
+        cost.textContent=got===g.items.length?'Bought':f(left)+(got?' left':'');
+      });
+    });
+    return t;
+  }
+  function drawCommands(){
+    var box=$('pl-cmds');if(!box)return;box.textContent='';
+    var todo=items('buy').filter(function(it){return !it.got}),c=P.commands(todo),shop=todo.some(function(it){return it.shop});
+    if(!todo.length){box.appendChild(el('p','pn-note','Everything here is bought. Update Spheres to spend when you have more, then press Make plan.'));return}
+    if(c.length)box.appendChild(el('h2','wh',c.length>1?'Commands, one message each':'Command'));
+    c.forEach(function(x){
+      var d=el('div','plcmd'),b=el('button','ghost','Copy');b.type='button';
+      b.setAttribute('aria-label','Copy command for '+plural(x.n,'character','characters'));
+      b.addEventListener('click',function(){copyText(x.text,function(){b.textContent='Copied'})});
+      d.appendChild(el('code','',x.text));d.appendChild(b);box.appendChild(d);
+    });
+    if(shop)box.appendChild(el('p','pn-note','Buy the $shop upgrades from the $shop message in Discord.'));
+  }
+  function draw(){
+    var out=$('pl-out');out.textContent='';paint=[];if(!plan)return;
+    if(plan.buy.length){
+      out.appendChild(el('p','plsum','Buy these now for '+f(plan.budget-plan.left)+' spheres. You keep '+f(plan.left)+'.'));
+      out.appendChild(el('p','pn-note','Tick each one as you buy it.'));
+      out.appendChild(table(plan.buy));
+      if(plan.goal==='s')out.appendChild(el('p','pn-note','Upgrades earn you about '+f(plan.from)+' spheres a day before this, and about '+f(plan.to)+' after it.'));
+      var c=el('div');c.id='pl-cmds';out.appendChild(c);
+    }
+    if(plan.later.length){
+      out.appendChild(el('h2','wh pn-h',plan.goal==='s'?'Save for these next':'Save for this next'));
+      out.appendChild(el('p','pn-note',(plan.need?'You need '+f(plan.need)+' more spheres for the first one.':'')+(plan.rest?' Finishing the rest costs '+f(plan.rest)+'.':'')+(plan.buy.length?'':' Tick each one as you buy it.')));
+      out.appendChild(table(plan.later));
+    }else if(plan.goal==='p')out.appendChild(el('p','pn-note','That finishes these perks on every character.'));
+    refresh();
+  }
+  function refresh(){paint.forEach(function(x){x()});drawCommands()}
+  function make(){
+    var r=read(),s=readShop(),shop=s&&s.lv,q;
+    function stop(t){plan=null;keep();draw();$('pl-status').textContent=t}
+    if(!r.own.length&&!(shop&&goal==='s'))return stop('Paste your wishlist first.');
+    if($('pl-sp').value==='')return stop('Enter how many spheres you have.');
+    var budget=n('pl-sp',0);
+    if(goal==='s'){
+      var N=r.own.length,R=Math.min(n('pl-rolled',N),N);
+      q=P.planSpheres(r.own,shop||null,budget,{p:N?R/N:0,rolls:R,clicks:n('pl-clicks',40),bonus:n('pl-bonus',0)});
+      if(!q.buy.length&&!q.later.length)return stop('Nothing left that would earn you more spheres.');
+    }else{
+      if(!order.length)return stop('Choose at least one perk.');
+      q=P.planPicked(r.own,order,budget,$('pl-deep').checked);
+      if(!q.buy.length&&!q.later.length)return stop('These characters already have those perks at the highest level.');
+    }
+    plan={goal:goal,buy:q.buy,later:q.later,budget:budget,left:q.left,need:q.need,rest:q.rest||0,from:q.from?q.from.total:0,to:q.to||0};
+    $('pl-status').textContent='';keep();draw();
+  }
+  /* ---- ticking what was bought ---- */
+  function clash(a,b){if(a.shop!==b.shop||a.name!==b.name)return false;for(var p in a.d)if(b.d[p])return true;return false}
+  function tick(list,on){
+    var every=items('buy').concat(items('later')),todo=[];
+    /* A level needs the ones below it, so ticking level 4 also ticks level 3, and unticking 3 also unticks 4. */
+    function want(it){
+      if(!!it.got===on||todo.indexOf(it)>-1)return;todo.push(it);
+      var at=every.indexOf(it);every.forEach(function(o,i){if((on?i<at:i>at)&&clash(it,o))want(o)});
+    }
+    list.forEach(want);
+    var have=n('pl-sp',0);
+    todo.forEach(function(it){
+      if(on){it.paid=Math.min(have,it.cost);have-=it.paid;it.got=1}else{have+=it.paid||0;it.got=0}
+    });
+    $('pl-sp').value=have;write(todo,on);refresh();keep();describe();save();
+  }
+  /* Put the levels into the pasted text, so the next plan starts from there. */
+  function write(todo,on){
+    var by={},shop={};
+    todo.forEach(function(it){var o=it.shop?shop:(by['$'+norm(it.name)]=by['$'+norm(it.name)]||{});
+      for(var p in it.d)o[p]=o[p]===undefined?it.d[p][on?1:0]:Math[on?'max':'min'](o[p],it.d[p][on?1:0])});
+    function set(l,to){return to===undefined?l:Math[on?'max':'min'](l,to)}
+    $('pl-in').value=$('pl-in').value.split(/\r?\n/).map(function(raw){
+      if(!raw.trim())return raw;
+      var r=P.parseLine(raw),o=by['$'+norm(nameOnly(r.head))];if(!o)return raw;
+      var lv=r.lv.map(function(l,i){return set(l,o[i+1])}),sp=P.spent(lv);
+      return r.head+(sp?' \u00b7 '+f(sp)+' sp - '+P.showPerks(lv):'');
+    }).join('\n');
+    var s=readShop();
+    if(s&&s.lv&&Object.keys(shop).length){var k=0;$('pl-shop').value=$('pl-shop').value.replace(/[*`]/g,'').replace(/\[\s*(?:LVL\s*\d+|MAX)\s*\]/gi,function(){var l=set(s.lv[k],shop[++k]);return l>=10?'[MAX]':'[LVL '+l+']'})}
+  }
+  /* ---- controls ---- */
+  function sync(){
+    $('pl-gs').setAttribute('aria-pressed',goal==='s');$('pl-gp').setAttribute('aria-pressed',goal==='p');
+    $('pl-sset').hidden=goal!=='s';$('pl-pset').hidden=goal!=='p';
+    Array.prototype.forEach.call($('pl-perks').children,function(b,i){
+      var at=order.indexOf(i+1);b.setAttribute('aria-pressed',at>-1);
+      b.setAttribute('aria-label','Perk '+(i+1)+(at>-1?', number '+(at+1)+' in order':''));
+      b.textContent=(i+1)+(at>-1&&order.length>1?' ('+['1st','2nd','3rd'].concat(['4th','5th','6th','7th','8th','9th','10th'])[at]+')':'');
+    });
+  }
+  function changed(){save();$('pl-status').textContent=plan?'Press Make plan to update the plan below.':''}
+  for(var i=1;i<=10;i++)(function(p){
+    var b=el('button','perk',p);b.type='button';
+    b.addEventListener('click',function(){var at=order.indexOf(p);if(at>-1)order.splice(at,1);else order.push(p);sync();changed()});
+    $('pl-perks').appendChild(b);
+  })(i);
+  try{
+    var o=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(function(i){if(typeof o[i]==='string')$(i).value=o[i]});
+    if(o.goal==='p')goal='p';if(Array.isArray(o.order))order=o.order.filter(function(x,i,a){return x>=1&&x<=10&&x%1===0&&a.indexOf(x)===i});if(o.deep===false)$('pl-deep').checked=false;
+  }catch(e){}
+  $('pl-gs').addEventListener('click',function(){goal='s';sync();changed()});
+  $('pl-gp').addEventListener('click',function(){goal='p';sync();changed()});
+  $('pl-deep').addEventListener('change',changed);
+  var timer=null;
+  ids.forEach(function(i){$(i).addEventListener('input',function(){
+    changed();
+    if(i==='pl-shop'){var s=readShop();if(s&&s.sp!==null){$('pl-sp').value=s.sp;save()}}
+    if(i==='pl-in'||i==='pl-shop'){clearTimeout(timer);timer=setTimeout(describe,200)}
+  })});
+  $('pl-bonus').addEventListener('input',function(){changed();var b=$('sv-bonus');b.value=this.value;b.dispatchEvent(new Event('input'))});
+  $('pl-copy').addEventListener('click',function(){copyText('$wlz+z!z-s',function(){$('pl-copied').textContent='Copied. Send it in Discord.'})});
+  $('pl-go').addEventListener('click',make);
+  $('pl-clr').addEventListener('click',function(){ids.forEach(function(i){$(i).value=''});plan=null;keep();draw();changed();describe();$('pl-in').focus()});
+  try{var sv=JSON.parse(localStorage.getItem(PKEY)||'null');if(sv&&Array.isArray(sv.buy)&&Array.isArray(sv.later)){plan=sv;draw()}}catch(e){plan=null;draw()}
+  sync();describe();
+  return function(){$('pl-bonus').value=$('sv-bonus').value};
+})();
 
 /* ---------- Sorter ---------- */
 var SKEY='mudae-sorter';
