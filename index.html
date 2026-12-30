@@ -127,6 +127,12 @@ p.status{margin:0 0 16px}
 .svn{padding:7px 12px;background:var(--ghost);color:var(--text);font-weight:500}
 .svn[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
 .svodds{color:var(--muted);font-size:.9rem}
+.svtot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.svsum{margin:0 0 10px;font-size:1.1rem;font-weight:600}
+.svtot label{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:.9rem}
+.svtot input{width:6rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.svtot input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.svtot .pn-note{margin:0 0 8px}
 .perks{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .perk{padding:8px 14px;min-width:3rem;background:var(--ghost);color:var(--text);font-weight:500}
 .perk[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
@@ -566,6 +572,12 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <p class="svpick" id="sv-pick"></p>
 <div class="svpal" id="sv-pal"></div>
 <div class="svodds" id="sv-odds"></div>
+<div class="svtot">
+<p class="svsum" id="sv-sum"></p>
+<div class="svamts" id="sv-amts"></div>
+<label class="svbon">Additional spheres <input type="number" id="sv-bonus" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+<p class="pn-note" id="sv-bonh">Find this number in $bonus. It is added to every sphere you click.</p>
+</div>
 </div>
 </div>
 <h2 class="wh pn-h">How it works</h2>
@@ -685,7 +697,8 @@ groups.forEach(function(o){
 /* ---- Solvers: the board and buttons for the four Ourosphere minigames. The math is in solvers.js ---- */
 var showSolver=(function(){
   var NAME={B:'Blue',T:'Teal',G:'Green',Y:'Yellow',O:'Orange',R:'Red',P:'Purple',L:'Light',D:'Dark',W:'Rainbow',C:'$oc chest'};
-  var MARK={P:'P',C:'$'},game='oc',sel=null,res=null,worker=null,direct=null,busy=false,seq=0,S={},colors=6;
+  var MARK={P:'P',C:'$'},game='oc',sel=null,res=null,worker=null,direct=null,busy=false,seq=0,S={},colors=6,BKEY='mudae-sphere-bonus',bonus=0;
+  var WORTH={B:10,T:20,G:35,Y:55,O:90,R:150,W:500,P:5,L:76,D:104};
   var G={
     oc:{pal:'ROYGTB',sub:'Find the red sphere in 5 clicks. Click the highlighted cell in Discord, then pick the color it showed.',
       notes:['Red is worth the most and is never in the center. Orange touches its sides, yellow is on its diagonals, green is in its row or column, teal is on what is left of those lines, and blue is everywhere else.',
@@ -696,7 +709,7 @@ var showSolver=(function(){
         'The number on each cell is its chance of being purple.']},
     ot:{pal:'BTGYOLDRW',sub:'Find the lines of color without hitting too many blues. Click the highlighted cell in Discord, then pick the color it showed.',
       notes:['Teal is a line of 4, green and yellow are lines of 3, and orange and each rare color (light, dark, red, rainbow) are lines of 2. Set the number of colors to match the one Mudae shows, counting blue.',
-        'Colored cells are free. The 4th blue ends the game, but only once you have hit 5 colored cells. Before that extra blues are free, so the solver often looks for blues first on purpose.',
+        'Colored cells are free. The 4th blue ends the game, but only once you have hit 5 colored cells. Before that extra blues are free, so the solver starts away from the center and looks for blues first on purpose.',
         'The number on each cell is its chance of being blue.']},
     oh:{pal:'BTGYOLDRWPC',sub:'Get the most from 5 clicks. First add the colors that are already showing, then press Start and follow the highlighted cells.',
       notes:['Press Start once the colors that were showing are in. After that, picking a color for a covered cell means you clicked it. For a color that was already showing, choose it and press I clicked it.',
@@ -724,7 +737,7 @@ var showSolver=(function(){
 
   /* ---- talking to solvers.js ---- */
   function query(){
-    var s=S[game],q={game:game,id:++seq,ms:900};
+    var s=S[game],q={game:game,id:++seq,ms:900,bonus:bonus};
     if(game==='oh')q.cells=s.cells;
     else{q.cells=s.cells.map(function(a){return a&&a.c});q.order=s.log.filter(function(l){return l.add}).map(function(l){return l.c});q.colors=colors}
     return q;
@@ -732,7 +745,7 @@ var showSolver=(function(){
   function got(r){if(r.id!==seq)return;busy=false;res=r;sel=null;pickBest();draw()}
   function loadDirect(q){
     if(direct){got2(q);return}
-    var t=document.createElement('script');t.src='solvers.js';
+    var t=document.createElement('script');t.src='solvers.js?v=2';
     t.onload=function(){direct=window.SphereSolvers;got2(q)};
     t.onerror=function(){busy=false;res={error:3};draw()};
     document.head.appendChild(t);
@@ -742,7 +755,7 @@ var showSolver=(function(){
     var q=query();busy=true;res=null;draw();
     if(worker===false){loadDirect(q);return}
     if(!worker){
-      try{worker=new Worker('solvers.js')}catch(e){worker=false;loadDirect(q);return}
+      try{worker=new Worker('solvers.js?v=2')}catch(e){worker=false;loadDirect(q);return}
       worker.onmessage=function(e){got(e.data)};
       worker.onerror=function(e){e.preventDefault();worker=false;loadDirect(query())};
     }
@@ -793,6 +806,44 @@ var showSolver=(function(){
   $('sv-undo').addEventListener('click',function(){var s=S[game],l=s.log.pop();if(!l)return;if(!l.go)s.cells[l.i]=l.old;solve()});
   $('sv-reset').addEventListener('click',function(){S[game]={cells:blank(),log:[]};solve()});
   document.querySelectorAll('.svn').forEach(function(b){b.addEventListener('click',function(){colors=+b.dataset.n;solve()})});
+
+  /* ---- spheres earned so far ---- */
+  function got1(a){return !!a&&(game!=='oh'||!!a.done)&&a.c!=='C'}
+  function varies(a){return a.c==='L'||a.c==='D'}
+  function total(){
+    var t=0,guess=false;
+    S[game].cells.forEach(function(a){
+      if(!got1(a))return;
+      if(a.amt!==undefined)t+=a.amt;
+      else{t+=(a.free?WORTH.P:WORTH[a.c])+bonus;if(varies(a)&&!a.free)guess=true}
+    });
+    $('sv-sum').textContent='Spheres so far: '+(guess?'about ':'')+t.toLocaleString('en-US');
+  }
+  function drawTotal(){
+    var box=$('sv-amts');box.textContent='';
+    var any=false;
+    S[game].cells.forEach(function(a,i){
+      if(!got1(a)||!varies(a))return;
+      any=true;
+      var l=document.createElement('label'),n=document.createElement('input');
+      l.textContent=NAME[a.c]+' at '+where(i)+' gave ';
+      n.type='number';n.min='0';n.step='1';n.inputMode='numeric';
+      n.placeholder='about '+((a.free?WORTH.P:WORTH[a.c])+bonus);
+      if(a.amt!==undefined)n.value=a.amt;
+      n.addEventListener('input',function(){var v=parseInt(n.value,10);if(v>=0)a.amt=v;else delete a.amt;total()});
+      l.appendChild(n);box.appendChild(l);
+    });
+    if(any){var h=document.createElement('p');h.className='pn-note';h.textContent='Enter everything the Light or Dark sphere gave you, with your additional spheres included.';box.appendChild(h)}
+    total();
+  }
+  try{bonus=Math.max(0,parseInt(localStorage.getItem(BKEY),10)||0)}catch(e){}
+  if(bonus)$('sv-bonus').value=bonus;
+  var btimer=null;
+  $('sv-bonus').addEventListener('input',function(){
+    bonus=Math.min(99999,Math.max(0,parseInt(this.value,10)||0));
+    try{localStorage.setItem(BKEY,bonus)}catch(e){}
+    drawTotal();clearTimeout(btimer);btimer=setTimeout(solve,400);
+  });
 
   /* ---- drawing ---- */
   function tip(){
@@ -861,6 +912,7 @@ var showSolver=(function(){
     if(game==='ot'&&c&&Object.keys(c.p).length===1)txt=sure(sel)===1?'Blue 100%':res.solved||res.exact?NAME[Object.keys(c.p)[0]]+' 100%':txt;
     if(game==='oh'&&res&&!busy&&can&&!a2&&!o2)txt='Chance of a $oc chest here: '+pct(res.chest);
     $('sv-odds').textContent=txt?(game==='oh'?txt:'Odds for this cell: '+txt):'';
+    if(!busy)drawTotal();
     document.querySelectorAll('.svn').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.n===colors?'true':'false')});
   }
   return function(g){
