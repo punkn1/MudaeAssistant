@@ -554,6 +554,8 @@ function cleanLine(raw){
   var i=s.indexOf("~");
   if(i>-1)s=s.slice(0,i);                  // remove everything after ~
   else s=s.replace(/\s+\$\w+.*$/,"");      // no ~: drop trailing $tag and after
+  s=s.split(/\s+\u00b7\s*|\s*\u00b7\s+/)[0];          // drop " · 1,000 sp - 10" style details
+  s=s.replace(/(^|\s):[A-Za-z0-9_+\-]+:(?=\s|$)/g," ").replace(/\s*\+\s*\d+(?:[.,]\d+)?\s*%\s*$/,"");
   s=s.replace(/\s+/g," ").trim();
   return s?s+" $":"";
 }
@@ -767,6 +769,7 @@ function base(raw){
   var s=raw.replace(EMOJI,'').replace(/(^|\s):[A-Za-z0-9_+\-]+:(?=\s|$)/g,' ').replace(/[*`]/g,'').trim();
   s=s.replace(/^[•▪◦>\s]+/,'').replace(/^-\s+/,'');
   s=s.replace(/^\d+\s*[-–.):]\s*/,'');
+  s=s.split(/\s+\u00b7\s*|\s*\u00b7\s+/)[0];
   return stripPct(s.replace(/\s+/g,' ').trim());
 }
 function stripPct(s){return s.replace(/\s*\+\s*\d+(?:[.,]\d+)?\s*%\s*$/,'').trim()}
