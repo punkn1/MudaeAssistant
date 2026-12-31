@@ -652,6 +652,8 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="svamts" id="sv-amts"></div>
 <label class="svbon">Additional spheres <input type="number" id="sv-bonus" min="0" step="1" inputmode="numeric" placeholder="0"></label>
 <p class="pn-note" id="sv-bonh">Find this number in $bonus. It is added to every sphere you click.</p>
+<label class="svbon">Multiplier <input type="number" id="sv-mult" min="1" max="25" step="1" inputmode="numeric" value="1" aria-describedby="sv-multh"></label>
+<p class="pn-note" id="sv-multh">From 1 to 25. It multiplies the whole total, additional spheres included.</p>
 </div>
 </div>
 </div>
@@ -774,7 +776,7 @@ groups.forEach(function(o){
 /* ---- Solvers: the board and buttons for the four Ourosphere minigames. The math is in solvers.js ---- */
 var showSolver=(function(){
   var NAME={B:'Blue',T:'Teal',G:'Green',Y:'Yellow',O:'Orange',R:'Red',P:'Purple',L:'Light',D:'Dark',W:'Rainbow',C:'$oc chest'};
-  var MARK={P:'P',C:'$'},game='oc',sel=null,res=null,worker=null,direct=null,busy=false,seq=0,S={},colors=6,BKEY='mudae-sphere-bonus',bonus=0;
+  var MARK={P:'P',C:'$'},game='oc',sel=null,res=null,worker=null,direct=null,busy=false,seq=0,S={},colors=6,BKEY='mudae-sphere-bonus',bonus=0,mult=1;
   var WORTH={B:10,T:20,G:35,Y:55,O:90,R:150,W:500,P:5,L:76,D:104};
   var G={
     oc:{pal:'ROYGTB',sub:'Find the red sphere in 5 clicks. Click the highlighted cell in Discord, then pick the color it showed.',
@@ -894,7 +896,7 @@ var showSolver=(function(){
       if(a.amt!==undefined)t+=a.amt;
       else{t+=(a.free?WORTH.P:WORTH[a.c])+bonus;if(varies(a)&&!a.free)guess=true}
     });
-    $('sv-sum').textContent='Spheres so far: '+(guess?'about ':'')+t.toLocaleString('en-US');
+    $('sv-sum').textContent='Spheres so far: '+(guess?'about ':'')+(t*mult).toLocaleString('en-US')+(mult>1?' ('+t.toLocaleString('en-US')+' × '+mult+')':'');
   }
   function drawTotal(){
     var box=$('sv-amts');box.textContent='';
@@ -910,7 +912,7 @@ var showSolver=(function(){
       n.addEventListener('input',function(){var v=parseInt(n.value,10);if(v>=0)a.amt=v;else delete a.amt;total()});
       l.appendChild(n);box.appendChild(l);
     });
-    if(any){var h=document.createElement('p');h.className='pn-note';h.textContent='Enter everything the Light or Dark sphere gave you, with your additional spheres included.';box.appendChild(h)}
+    if(any){var h=document.createElement('p');h.className='pn-note';h.textContent='Enter everything the Light or Dark sphere gave you, with your additional spheres included'+(mult>1?', before the multiplier':'')+'.';box.appendChild(h)}
     total();
   }
   try{bonus=Math.max(0,parseInt(localStorage.getItem(BKEY),10)||0)}catch(e){}
@@ -921,6 +923,13 @@ var showSolver=(function(){
     try{localStorage.setItem(BKEY,bonus)}catch(e){}
     drawTotal();clearTimeout(btimer);btimer=setTimeout(solve,400);
   });
+
+  $('sv-mult').value=1;
+  $('sv-mult').addEventListener('input',function(){
+    mult=Math.min(25,Math.max(1,parseInt(this.value,10)||1));
+    drawTotal();
+  });
+  $('sv-mult').addEventListener('change',function(){this.value=mult});
 
   /* ---- drawing ---- */
   function tip(){
