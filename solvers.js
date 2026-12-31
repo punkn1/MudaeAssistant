@@ -426,6 +426,37 @@ function otBoards(cells,nc,cap,rnd){
   })(0,0);
   return {list:out,ids:ids,ra:ra,exact:N===out.length,n:N,ship:and,blue:0x1ffffff&~or};
 }
+/* which colors each covered cell could still be, as a list of 25 strings. Always exact, even when there are too many
+   boards to list: for every line and every blue it looks for one full board that has it. */
+function otCan(cells,nc){
+  var at={},all=0,can=[],i;
+  OTC.split('').forEach(function(c){at[c]=0});
+  for(i=0;i<25;i++)can.push('');
+  cells.forEach(function(c,i){if(c){at[c]|=1<<i;all|=1<<i}});
+  var ra=rares(nc,'LDRW'.split('').map(function(c){return at[c]}));
+  if(!ra)return can;
+  var C=[1,2,3,4].concat(ra.ids),L=C.map(function(k){var a=at[OTC[k]];return LINES[k===1?4:k<4?3:2].filter(function(m){return (m&a)===a&&!(m&all&~a)})});
+  /* can the lines of every color except skip be placed around the cells in u? */
+  function room(u,skip){
+    var o=[],bad=new Set();
+    L.forEach(function(l,i){if(i!==skip)o.push(l.filter(function(m){return !(m&u)}))});
+    o.sort(function(a,b){return a.length-b.length});
+    return (function go(i,u){
+      if(i===o.length)return true;
+      var key=u*16+i;if(bad.has(key))return false;
+      for(var j=0;j<o[i].length;j++)if(!(o[i][j]&u)&&go(i+1,u|o[i][j]))return true;
+      bad.add(key);return false;
+    })(0,u);
+  }
+  var hid='';ra.odds.forEach(function(p,c){if(p>0)hid+=OTC[5+c]});
+  C.forEach(function(k,i){
+    var name=ra.hide.indexOf(k)<0?OTC[k]:hid,m=0;
+    if(k===ra.hide[0]||ra.hide.indexOf(k)<0)L[i].forEach(function(l){if((l&~all&~m)&&room(l,i))m|=l});
+    for(var x=0;x<25;x++)if(m>>x&1&&!cells[x])can[x]+=name;
+  });
+  for(i=0;i<25;i++)if(!cells[i]&&room(at.B|1<<i,-1))can[i]+='B';
+  return can;
+}
 /* small repeatable random generator, so the same board always gets the same advice */
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 /*TABLES*/
@@ -495,6 +526,7 @@ function solveTrace(cells,nc,order,ms,cap,bonus){
   if(z.s.n===1||(z.B.exact&&z.B.ship===(0x1ffffff&~z.B.blue)))out=otKnown(z,st,out);
   out.blues=Math.min(3,st.b);out.hits=st.h;out.boards=z.B.n;out.exact=z.B.exact;
   /* sampled chances can round to 0 or 1; these two masks are always exact */
+  out.can=otCan(cells,nc);
   out.ship=z.B.ship&~st.mask;out.blue=z.B.blue&~st.mask;
   return out;
 }
@@ -592,7 +624,7 @@ function solve(q){
   if(q.game==='ot')return solveTrace(q.cells,q.colors,q.order,q.ms,q.cap,BONUS);
   return solveHarvest(q.cells);
 }
-root.SphereSolvers={solve:solve,VAL:VAL,_:{OQ:OQ,Trace:Trace,otBoards:otBoards,book:book,Search:Search,oqAll:oqAll,otSearch:otSearch,otState:otState,ocCells:ocCells,ocBelief:ocBelief,ohV:ohV,ohMemo:ohMemo,ocMemo:ocMemo}};
+root.SphereSolvers={solve:solve,VAL:VAL,_:{OQ:OQ,Trace:Trace,otBoards:otBoards,otCan:otCan,book:book,Search:Search,oqAll:oqAll,otSearch:otSearch,otState:otState,ocCells:ocCells,ocBelief:ocBelief,ohV:ohV,ohMemo:ohMemo,ocMemo:ocMemo}};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.SphereSolvers;
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope)
   root.onmessage=function(e){var r;try{r=solve(e.data)}catch(x){r={error:2,msg:String(x)}}r.id=e.data.id;root.postMessage(r)};
