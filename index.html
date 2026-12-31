@@ -160,11 +160,10 @@ p.status{margin:0 0 16px}
 .plsum{font-size:1.1rem;font-weight:600;margin:0 0 12px}
 .plcmd{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
 .plcmd code{flex:1;min-width:0;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:.85rem;overflow-wrap:anywhere;max-height:120px;overflow:auto}
-.plcmd button{flex:none;padding:7px 12px}
+.plcmd button{flex:none;padding:7px 12px;min-width:80px}
 .perks{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
 .perk{padding:8px 14px;min-width:3rem;background:var(--ghost);color:var(--text);font-weight:500}
 .perk[aria-pressed="true"]{background:var(--accent);color:var(--accent-text);font-weight:600}
-#up-out{min-height:90px}
 .pn-h{margin-top:28px}
 .pn-note{color:var(--muted);font-size:.9rem;margin:0 0 8px}
 .perknotes{margin:0;padding:0 0 0 1.4rem;color:var(--muted);font-size:.9rem}
@@ -412,7 +411,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div id="lk-spacer" aria-hidden="true"></div>
 </section>
 <section id="tab-upg" role="tabpanel" aria-labelledby="t-upg" hidden>
-<p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down. With more than one character, the commands become $oic and $oiallc.</p>
+<p class="sub">Paste your characters and choose the perks. Perks 1 to 5 are added 6 times each, 6 to 10 once. MAX uses $oiall instead, which will try leveling starting from perk 1 down. Each character gets its own $oiy command, because $oic only takes one perk at a time. $oic is used when you pick only perks 6 to 10 and it takes fewer commands. MAX with several characters uses $oiallc.</p>
 <label for="up-in">Character list</label>
 <textarea id="up-in" placeholder="60 - Shizuka (QB) ~ Series title"></textarea>
 <label id="up-lbl" style="margin-top:16px">Perks</label>
@@ -434,8 +433,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <button id="up-clr" type="button" class="ghost">Clear</button>
 <span class="status" id="up-status" role="status"></span>
 </div>
-<label for="up-out">Command</label>
-<textarea id="up-out" readonly placeholder="The upgrade command appears here and is copied"></textarea>
+<div id="up-out" role="group" aria-label="Upgrade commands"></div>
 
 <h2 class="wh pn-h">What each perk does</h2>
 <p class="pn-note">Perks 1 to 5 have 6 levels. Perks 6 to 10 have one level.</p>
@@ -687,7 +685,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <div class="mrow"><button type="button" class="ghost" id="bk-close">Close</button></div>
 </div>
 </div>
-<script src="planner.js?v=3"></script>
+<script src="planner.js?v=4"></script>
 <script>
 var inp=document.getElementById("in"),out=document.getElementById("out"),fmt=document.getElementById("fmt"),clr=document.getElementById("clr"),copyBtn=document.getElementById("copy"),status=document.getElementById("status");
 
@@ -1629,7 +1627,7 @@ lkIn.addEventListener('input',lkReset);
 /* ---------- Character Upgrades ---------- */
 var upIn=$('up-in'),upOut=$('up-out'),upStatus=$('up-status'),upBtns=document.querySelectorAll('.perk'),upSel={},upMax=false;
 function upSync(){upBtns.forEach(function(b){var p=b.dataset.p,on=p==='max'?upMax:!!upSel[p];b.setAttribute('aria-pressed',on?'true':'false')})}
-function upReset(){upOut.value='';upStatus.textContent=''}
+function upReset(){upOut.textContent='';upStatus.textContent=''}
 upBtns.forEach(function(b){b.addEventListener('click',function(){
   var p=b.dataset.p;
   if(p==='max'){
@@ -1645,18 +1643,27 @@ function upCommand(){
   if(!names.length)return {err:'Paste at least one character first.'};
   var chosen=[];for(var i=1;i<=10;i++)if(upSel[i])chosen.push(i);
   if(!upMax&&!chosen.length)return {err:'Choose at least one perk.'};
-  if(upMax)return {cmd:(names.length>1?'$oiallc ':'$oiall ')+names.join(' $ '),n:names.length};
-  var perks='';
-  chosen.forEach(function(p){var times=p<=5?6:1;for(var t=0;t<times;t++)perks+='$'+p});
-  return {cmd:(names.length>1?'$oic ':'$oiy ')+names.join(' $ ')+' '+perks,n:names.length};
+  var P=window.SpherePlanner;
+  if(upMax)return {n:names.length,cmds:names.length>1?P.split(names,2000,'$oiallc ',''):[{n:1,names:names,text:'$oiall '+names[0]}]};
+  var add=[];for(i=1;i<=10;i++)add.push(upSel[i]?(i<=5?6:1):0);
+  return {n:names.length,cmds:P.build(names.map(function(n){return {name:n,add:add}}))};
 }
 $('up-go').addEventListener('click',function(){
-  var r=upCommand();
-  if(r.err){upOut.value='';upStatus.textContent=r.err;return}
-  upOut.value=r.cmd;
-  copyText(r.cmd,function(){
-    upStatus.textContent='Copied command for '+r.n+(r.n===1?' character':' characters')+'.'+(r.cmd.length>2000?' It is over 2000 characters, too long for one Discord message. Split the list.':'');
+  var r=upCommand(),many;
+  upReset();
+  if(r.err){upStatus.textContent=r.err;return}
+  many=r.cmds.length>1;
+  r.cmds.forEach(function(x,i){
+    var d=document.createElement('div'),c=document.createElement('code'),b=document.createElement('button');
+    d.className='plcmd';c.textContent=x.text;b.type='button';b.className='ghost';b.textContent='Copy';
+    b.setAttribute('aria-label','Copy command '+(i+1)+' of '+r.cmds.length);
+    b.addEventListener('click',function(){copyText(x.text,function(){
+      b.textContent='Copied';b.setAttribute('aria-label','Copied command '+(i+1)+' of '+r.cmds.length);
+      upStatus.textContent=many?'Copied command '+(i+1)+' of '+r.cmds.length+'. Send each one as its own message.':'Copied command for '+plural(r.n,'character','characters')+'.';
+    })});
+    d.appendChild(c);d.appendChild(b);upOut.appendChild(d);
   });
+  upOut.querySelector('button').click();
 });
 $('up-clr').addEventListener('click',function(){upIn.value='';upSel={};upMax=false;upSync();upReset();upIn.focus()});
 upIn.addEventListener('input',upReset);
@@ -1752,7 +1759,7 @@ var planOpen=(function(){
       done.addEventListener('click',function(){tick(list,true);var next=$('pl-cmds').querySelector('button');if(next)next.focus()});
       d.appendChild(done);box.appendChild(d);
     }
-    c.forEach(function(x){line(x.text,todo.filter(function(it){return !it.shop&&x.names.indexOf(it.name)>-1}),x.n===1?x.names[0]:x.n+' characters',true)});
+    c.forEach(function(x){line(x.text,todo.filter(function(it){return !it.shop&&x.names.indexOf(it.name)>-1&&(!x.perk||it.d[x.perk])}),(x.n===1?x.names[0]:x.n+' characters')+(x.perk?', perk '+x.perk:''),true)});
     shop.forEach(function(it){for(var p in it.d)line('$shop perk '+p+' to level '+it.d[p][1]+' (buy it from the $shop message)',[it],'$shop perk '+p,false)});
   }
   function draw(){
