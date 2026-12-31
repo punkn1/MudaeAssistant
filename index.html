@@ -120,6 +120,7 @@ p.status{margin:0 0 16px}
 .svpick{margin:0 0 6px;font-weight:600}
 .svside .status{margin:0 0 14px}
 .svlab{font-weight:600}
+.svname{font-size:1.3rem;margin:0 0 6px}
 .svpal{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;margin:0 0 14px}
 .svpal button{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--ghost);color:var(--text);font-weight:500;font-size:.9rem;text-align:left}
 .svpal button.wide{grid-column:1/-1}
@@ -633,6 +634,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 </section>
 
 <section id="tab-solve" role="tabpanel" aria-labelledby="t-oc" hidden>
+<h2 class="svname" id="sv-name"></h2>
 <p class="sub" id="sv-sub"></p>
 <div class="prerow" id="sv-colors" role="group" aria-label="Number of colors in this game" hidden><span class="svlab">Colors in this game</span><button type="button" class="svn" data-n="6">6</button><button type="button" class="svn" data-n="7">7</button><button type="button" class="svn" data-n="8">8</button><button type="button" class="svn" data-n="9">9</button></div>
 <div class="svwrap">
@@ -824,7 +826,7 @@ var showSolver=(function(){
   function got(r){if(r.id!==seq)return;busy=false;res=r;sel=null;pickBest();draw()}
   function loadDirect(q){
     if(direct){got2(q);return}
-    var t=document.createElement('script');t.src='solvers.js?v=2';
+    var t=document.createElement('script');t.src='solvers.js?v=3';
     t.onload=function(){direct=window.SphereSolvers;got2(q)};
     t.onerror=function(){busy=false;res={error:3};draw()};
     document.head.appendChild(t);
@@ -834,7 +836,7 @@ var showSolver=(function(){
     var q=query();busy=true;res=null;draw();
     if(worker===false){loadDirect(q);return}
     if(!worker){
-      try{worker=new Worker('solvers.js?v=2')}catch(e){worker=false;loadDirect(q);return}
+      try{worker=new Worker('solvers.js?v=3')}catch(e){worker=false;loadDirect(q);return}
       worker.onmessage=function(e){got(e.data)};
       worker.onerror=function(e){e.preventDefault();worker=false;loadDirect(query())};
     }
@@ -963,6 +965,15 @@ var showSolver=(function(){
     var z=sure(i),p=z!==null?z:c.p.B||0;
     return z===null?p<.01?'<1%':p>.99?'>99%':pct(p):pct(p);
   }
+  /* could the covered cell i be color c, given everything on the board? */
+  function fits(i,c){
+    if(game==='oh')return c!=='C'||!res||res.chest>0;
+    if(game==='ot')return !!res.can&&res.can[i].indexOf(c)>=0;
+    var a=cellInfo(i),p=a?a.p:{};
+    if(game==='oc')return p[c]>0;
+    var three=S.oq.cells.filter(function(x){return x&&x.c==='P'}).length>=3;
+    return c==='P'?p.P>0&&!three:c==='R'||c==='W'?p.P>0&&three:p[c]>0;
+  }
   function draw(){
     var s=S[game],t=tip(),what={oc:'red',oq:'purple',ot:'blue'}[game],i;
     $('sv-tip').textContent=t[0];$('sv-stat').textContent=t[1];
@@ -975,17 +986,18 @@ var showSolver=(function(){
     }
     $('sv-undo').disabled=!s.log.length;$('sv-reset').disabled=!s.log.length;
     var can=sel!==null&&!(res&&(res.over||res.error)),a2=can?s.cells[sel]:null,pal=$('sv-pal');
+    document.querySelectorAll('.svn').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.n===colors?'true':'false')});
+    /* while the solver works, the color buttons stay where they are, turned off */
+    if(busy&&pal.firstChild){Array.prototype.forEach.call(pal.children,function(b){b.disabled=true});$('sv-odds').textContent='';return}
     pal.textContent='';
     var o2=game==='oh'?owed():0;
     $('sv-more').hidden=!o2||!!(res&&(res.over||res.error));$('sv-go').textContent=o2<0?'Start':'Nothing else showed up';
-    function add(html,fn,wide){var b=document.createElement('button');b.type='button';if(wide)b.className='wide';b.innerHTML=html;b.addEventListener('click',fn);pal.appendChild(b)}
+    function add(html,fn,wide,off){var b=document.createElement('button');b.type='button';b.disabled=!!off;if(wide)b.className='wide';b.innerHTML=html;b.addEventListener('click',fn);pal.appendChild(b)}
     var p='';
     if(can&&!a2){
       p='What color is '+where(sel)+'?';
       G[game].pal.split('').forEach(function(c){
-        if(game==='oq'&&(c==='R'||c==='W')&&s.cells.filter(function(x){return x&&x.c==='P'}).length<3)return;
-        if(game==='oq'&&c==='P'&&s.cells.filter(function(x){return x&&x.c==='P'}).length>=3)return;
-        add(orb(c)+esc(NAME[c]),function(){pick(c)});
+        add(orb(c)+esc(NAME[c]),function(){pick(c)},false,busy||!res||!fits(sel,c));
       });
     }else if(can&&game==='oh'&&!a2.done&&!o2){
       p=NAME[a2.c]+' at '+where(sel);
@@ -999,13 +1011,13 @@ var showSolver=(function(){
     if(game==='oh'&&res&&!busy&&can&&!a2&&!o2)txt='Chance of a $oc chest here: '+pct(res.chest);
     $('sv-odds').textContent=txt?(game==='oh'?txt:'Odds for this cell: '+txt):'';
     if(!busy)drawTotal();
-    document.querySelectorAll('.svn').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.n===colors?'true':'false')});
   }
   return function(g){
     game=g;sel=null;
     $('tab-solve').setAttribute('aria-labelledby','t-'+g);
+    $('sv-name').textContent=$('t-'+g).textContent;$('sv-pal').textContent='';
     $('sv-sub').textContent=G[g].sub;$('sv-colors').hidden=g!=='ot';
-    $('sv-notes').innerHTML=G[g].notes.map(function(n){return '<li>'+esc(n)+'</li>'}).join('');
+    $('sv-notes').innerHTML=G[g].notes.concat('Colors the chosen cell can\u2019t be are turned off. If Mudae shows one of those, an earlier color is probably wrong'+(g==='ot'?', or the number of colors is':'')+'.').map(function(n){return '<li>'+esc(n)+'</li>'}).join('');
     solve();
   };
 })();
