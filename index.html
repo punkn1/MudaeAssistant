@@ -653,7 +653,7 @@ body.dragging-rdiv{cursor:row-resize;user-select:none}
 <label class="svbon">Additional spheres <input type="number" id="sv-bonus" min="0" step="1" inputmode="numeric" placeholder="0"></label>
 <p class="pn-note" id="sv-bonh">Find this number in $bonus. It is added to every sphere you click.</p>
 <label class="svbon">Multiplier <input type="number" id="sv-mult" min="1" max="25" step="1" inputmode="numeric" value="1" aria-describedby="sv-multh"></label>
-<p class="pn-note" id="sv-multh">From 1 to 25. It multiplies the whole total, additional spheres included.</p>
+<p class="pn-note" id="sv-multh">From 1 to 25. It multiplies every sphere, additional spheres included.</p>
 </div>
 </div>
 </div>
@@ -894,9 +894,9 @@ var showSolver=(function(){
     S[game].cells.forEach(function(a){
       if(!got1(a))return;
       if(a.amt!==undefined)t+=a.amt;
-      else{t+=(a.free?WORTH.P:WORTH[a.c])+bonus;if(varies(a)&&!a.free)guess=true}
+      else{t+=((a.free?WORTH.P:WORTH[a.c])+bonus)*mult;if(varies(a)&&!a.free)guess=true}
     });
-    $('sv-sum').textContent='Spheres so far: '+(guess?'about ':'')+(t*mult).toLocaleString('en-US')+(mult>1?' ('+t.toLocaleString('en-US')+' × '+mult+')':'');
+    $('sv-sum').textContent='Spheres so far: '+(guess?'about ':'')+t.toLocaleString('en-US');
   }
   function drawTotal(){
     var box=$('sv-amts');box.textContent='';
@@ -907,12 +907,12 @@ var showSolver=(function(){
       var l=document.createElement('label'),n=document.createElement('input');
       l.textContent=NAME[a.c]+' at '+where(i)+' gave ';
       n.type='number';n.min='0';n.step='1';n.inputMode='numeric';
-      n.placeholder='about '+((a.free?WORTH.P:WORTH[a.c])+bonus);
+      n.placeholder='about '+((a.free?WORTH.P:WORTH[a.c])+bonus)*mult;
       if(a.amt!==undefined)n.value=a.amt;
       n.addEventListener('input',function(){var v=parseInt(n.value,10);if(v>=0)a.amt=v;else delete a.amt;total()});
       l.appendChild(n);box.appendChild(l);
     });
-    if(any){var h=document.createElement('p');h.className='pn-note';h.textContent='Enter everything the Light or Dark sphere gave you, with your additional spheres included'+(mult>1?', before the multiplier':'')+'.';box.appendChild(h)}
+    if(any){var h=document.createElement('p');h.className='pn-note';h.textContent='Enter the number Mudae shows for the Light or Dark sphere. It already includes your additional spheres and multiplier.';box.appendChild(h)}
     total();
   }
   try{bonus=Math.max(0,parseInt(localStorage.getItem(BKEY),10)||0)}catch(e){}
