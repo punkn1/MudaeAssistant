@@ -176,27 +176,51 @@ function planPicked(chars,perks,budget,deep){
   return {buy:buy,later:next||[],left:left,need:next?next.need:null,rest:rest,after:buy.length?{chars:chars}:null};
 }
 
-/* Items still to buy -> commands, one per set of perks, each short enough for Discord. */
+/* Items still to buy -> commands. */
 function commands(items,limit){
-  var who={},names=[],by={},order=[];limit=limit||2000;
+  var at={},list=[];
   items.forEach(function(it){
     if(it.shop)return;
-    if(!who['$'+it.name]){who['$'+it.name]=empty();names.push(it.name)}
-    for(var p in it.d)who['$'+it.name][p-1]+=it.d[p][1]-it.d[p][0];
+    var c=at['$'+it.name],ps=Object.keys(it.d);
+    if(!c)list.push(c=at['$'+it.name]={name:it.name,add:empty(),whole:false});
+    ps.forEach(function(p){c.add[p-1]+=it.d[p][1]-it.d[p][0]});
+    if(ps.length>1)c.whole=true;
   });
-  names.forEach(function(n){
-    var s='';who['$'+n].forEach(function(l,k){for(var x=0;x<l;x++)s+='$'+(k+1)});
-    if(!by[s]){by[s]=[];order.push(s)}by[s].push(n);
+  return build(list,limit);
+}
+/* [{name, add: levels to buy per perk, whole: keep its perks in one command}] -> [{names, n, perk, text}].
+   Mudae's formats: "$oiy name $5$5$8" is one character with any perks, "$oic name $ name $ 8" is several characters with ONE perk.
+   Whether $oic buys more than one level is unknown, so it is only used for perks 6 to 10, and only where it takes fewer commands. */
+function build(list,limit){
+  var sets={},on={},by={},out=[],one=[];
+  function perks(c){var r=[];c.add.forEach(function(l,k){if(l>0)r.push(k+1)});return r}
+  function single(c){return !c.whole&&perks(c).every(function(p){return p>5})}
+  list=list.filter(function(c){return perks(c).length});
+  list.forEach(function(c){if(single(c)){var s=perks(c).join();sets[s]=(sets[s]||0)+1}});
+  for(var s in sets)if(s.split(',').length<sets[s])s.split(',').forEach(function(p){on[p]=1});
+  list.forEach(function(c){
+    var ps=perks(c);
+    if(single(c)&&ps.every(function(p){return on[p]}))ps.forEach(function(p){(by[p]=by[p]||[]).push(c.name)});
+    else one.push(c);
   });
-  var out=[];
-  order.forEach(function(s){
-    var set=[];
-    function flush(){if(set.length)out.push({n:set.length,names:set.slice(),text:(set.length>1?'$oic ':'$oiy ')+set.join(' $ ')+' '+s});set=[]}
-    by[s].forEach(function(n){if(set.length&&('$oic '+set.concat(n).join(' $ ')+' '+s).length>limit)flush();set.push(n)});
-    flush();
+  for(var p in by)split(by[p],limit,'$oic ',' $ '+p).forEach(function(x){
+    if(x.n===1)x.text='$oiy '+x.names[0]+' $'+p;
+    x.perk=+p;out.push(x);
+  });
+  one.forEach(function(c){
+    var t='';c.add.forEach(function(l,k){for(var x=0;x<l;x++)t+='$'+(k+1)});
+    out.push({n:1,names:[c.name],perk:0,text:'$oiy '+c.name+' '+t});
   });
   return out;
 }
+/* Names joined with $, in as many commands as Discord's message limit needs. */
+function split(names,limit,head,tail){
+  var out=[],set=[];limit=limit||2000;
+  function text(l){return head+l.join(' $ ')+tail}
+  function flush(){if(set.length)out.push({n:set.length,names:set,text:text(set)});set=[]}
+  names.forEach(function(n){if(set.length&&text(set.concat(n)).length>limit)flush();set.push(n)});
+  flush();return out;
+}
 root.SpherePlanner={maxLv:maxLv,lvCost:lvCost,spent:spent,parsePerks:parsePerks,showPerks:showPerks,parseLine:parseLine,parseShop:parseShop,
-  tally:tally,income:income,planSpheres:planSpheres,planPicked:planPicked,commands:commands,isFull:isFull};
+  tally:tally,income:income,planSpheres:planSpheres,planPicked:planPicked,commands:commands,build:build,split:split,isFull:isFull};
 })(typeof self!=='undefined'?self:this);
